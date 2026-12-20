@@ -143,7 +143,7 @@ dragging the line beside the file list resizes it in both.
 
 ## Reviewing what a coding agent did
 
-https://github.com/user-attachments/assets/3f7c2829-42b2-4e1d-8c8f-94c36254839e
+<p align="center"><img src="docs/explainer.gif" alt="How AfterSight reviews a coding agent's changes" width="960"></p>
 
 <p align="center"><sub>How it works, in 77 seconds</sub></p>
 
