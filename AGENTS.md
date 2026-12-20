@@ -81,7 +81,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
 | `scripts/package-linux.sh` | The release's Linux tarball for the machine it runs on (`x86_64` or `arm64`): binary and license. |
 | `scripts/package-windows.sh` | The same for Windows, a zip, in Git Bash. |
 | `scripts/release-notes.sh` | A section of `CHANGELOG.md`, as release notes. |
-| `.github/workflows/` | `ci.yml` (build with warnings as errors and test on macOS, and Linux and Windows on x86_64 / ARM, on every push to main and pull request) and `release.yml` (on a `v*` tag: test, sign and notarize, draft release). |
+| `.github/workflows/` | `ci.yml` (build with warnings as errors and test on macOS, and Linux and Windows on x86_64 / ARM, on every push to main and pull request) `release.yml` (on a `v*` tag: test, sign and notarize, draft release) and `homebrew.yml` (when a release is published, asks `francescarpi/homebrew-tap` to update its cask; needs the `HOMEBREW_TAP_TOKEN` secret). |
 | `CHANGELOG.md` | What changed in each version; its *Unreleased* section becomes the next release notes. |
 | `assets/fonts/` | Inter and Fira Code (variable fonts) with their OFL licenses; embedded in the binary. |
 
