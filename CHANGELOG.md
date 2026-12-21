@@ -8,6 +8,8 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-21
+
 - Astro components (`.astro`) are highlighted: the frontmatter as TypeScript, the template
   as HTML, and the `{expressions}` in it as TSX.
 
