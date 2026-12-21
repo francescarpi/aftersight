@@ -692,8 +692,12 @@ pub fn run(path: &Path) -> Result<(), String> {
         }
     })();
 
-    // Never lose a comment being written.
+    // Never lose a comment being written; an agent waiting gets the comments so far, unless
+    // this is a restart for an update.
     tui.close_editor();
+    if !tui.restart {
+        tui.app.leave();
+    }
     let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
     ratatui::restore();
     if tui.app.finished {

@@ -8,6 +8,10 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+- Closing AfterSight (the window or the terminal) before reviewing every file gives your
+  comments to the agent waiting right away, with the files you did not review, instead of
+  leaving it waiting. A question on the whole change no longer needs a full review first.
+
 ## 0.9.0 - 2026-12-21
 
 - Astro components (`.astro`) are highlighted: the frontmatter as TypeScript, the template

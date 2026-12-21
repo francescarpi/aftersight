@@ -6,7 +6,7 @@
 //! - `reviewed`: the marks (see `review.rs`); written by the window.
 //! - `request.json`: an agent is waiting, and what it says it did. Rewritten while it waits,
 //!   so an old one means the agent is gone.
-//! - `drafts.json`: the reviewer's comments until every file is reviewed; only the window uses
+//! - `drafts.json`: the reviewer's comments until every file is reviewed (or the window closes); only the window uses
 //!   it, except that an agent is never told "approved" while there are some.
 //! - `feedback.json`: the comments of a complete review, for the agent waiting; its side removes
 //!   them once delivered.
@@ -306,8 +306,19 @@ impl Status {
                 }
                 let quoted = self.feedback.iter().any(|c| c.lines.is_some());
                 let note = if quoted { "Quoted code is what the comment is on; go by it if line numbers have moved.\n" } else { "" };
+                // Files with comments go back to pending; any other pending file was not reviewed.
+                let unseen: Vec<String> =
+                    self.pending.iter().filter(|p| !self.feedback.iter().any(|c| &c.path == *p)).cloned().collect();
+                let (intro, unseen) = if unseen.is_empty() {
+                    ("The user reviewed the changes in AfterSight and has comments", String::new())
+                } else {
+                    (
+                        "The user closed AfterSight before reviewing every file, and has comments",
+                        format!("Not reviewed yet:\n{}\n", list(&unseen)),
+                    )
+                };
                 format!(
-                    "The user reviewed the changes in AfterSight and has comments:\n\n{comments}{note}\
+                    "{intro}:\n\n{comments}{note}{unseen}\
                      Address them, then ask for a review again. Do not commit yet."
                 )
             }

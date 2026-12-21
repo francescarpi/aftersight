@@ -449,9 +449,26 @@ impl App {
     /// pending: they count as reviewed again once the user has seen what the agent did.
     fn hand_over_comments(&mut self) {
         let over = self.all_reviewed() && self.comment.is_none() && self.handoff.request.is_some();
-        if !over || self.handoff.drafts.is_empty() {
-            return;
+        if over && !self.handoff.drafts.is_empty() {
+            self.send_comments();
         }
+    }
+
+    /// The user closes the window (or quits the terminal) before the review is complete: an
+    /// agent waiting gets the comments so far now, instead of waiting for a review that is not
+    /// coming. The comment being written is kept, and goes with them.
+    pub fn leave(&mut self) {
+        if let Some(editor) = self.comment.take() {
+            self.save_comment(editor.comment);
+        }
+        self.handoff.poll();
+        if self.handoff.request.is_some() && !self.handoff.drafts.is_empty() {
+            self.send_comments();
+        }
+    }
+
+    /// Give the drafts to the agent waiting.
+    fn send_comments(&mut self) {
         let files = self.snapshot.iter().flat_map(|s| &s.files);
         for f in files.filter(|f| self.handoff.drafts.iter().any(|c| c.path == f.path)) {
             if self.reviews.is_reviewed(f) {

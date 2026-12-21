@@ -230,6 +230,10 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   with an agent waiting, so without one they can still be edited, and not while a comment is
   being written. Their files go back to pending. Comments are removed only after the reply
   has been written, so an agent that dies does not lose them.
+- **Closing before the end hands them over too** (`App::leave`: a window closed, ⌘Q, quitting
+  the terminal; not a restart for an update). The comment being written is kept and goes with
+  them; the agent is told which files were not reviewed. Without an agent waiting they stay
+  drafts.
 - **Comments** are on lines, on a file or on the whole change (empty path), one per place
   (`Comment::same_place`). Line comments are made in the diff's gutter (`LineComments` in
   `diff_view.rs`): the `+` of a line, or a drag over the numbers, on one side of the diff;

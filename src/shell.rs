@@ -341,6 +341,16 @@ impl Shell {
 }
 
 impl eframe::App for Shell {
+    /// Quitting (⌘Q too) closes every window: their agents get the comments so far. Not when
+    /// restarting for an update, which opens them again.
+    fn on_exit(&mut self) {
+        if !self.restarting {
+            for w in &mut self.windows {
+                w.app.leave();
+            }
+        }
+    }
+
     /// Called by eframe on exit (and every few seconds): what is kept between runs.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         let focused = &self.windows[self.focused_index()].app;
@@ -405,9 +415,15 @@ impl eframe::App for Shell {
                 app.frame(ui, shared);
             });
         }
+        for w in self.windows.iter_mut().filter(|w| closed.contains(&w.id)) {
+            w.app.leave();
+        }
         self.windows.retain(|w| !closed.contains(&w.id));
         if closed.contains(&self.focused) {
             self.focused = ViewportId::ROOT;
+        }
+        if main_close && !self.restarting {
+            self.windows[0].app.leave();
         }
         if main_close && self.windows.len() > 1 && !self.restarting {
             ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::CancelClose);

@@ -28,7 +28,7 @@ impl CommentEditor {
 }
 
 /// When the agent gets the comments.
-pub const GETS_THEM: &str = "gets your comments when every file is reviewed";
+pub const GETS_THEM: &str = "gets your comments when every file is reviewed, or when you close";
 
 pub fn comments(n: usize) -> String {
     format!("{n} {}", if n == 1 { "comment" } else { "comments" })

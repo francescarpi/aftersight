@@ -336,6 +336,33 @@ fn comments_wait_for_an_agent_and_for_the_one_being_written() {
 }
 
 #[test]
+fn closing_before_the_end_gives_the_comments_to_the_agent() {
+    let mut h = Harness::open(sample_repo());
+    let review = Review::of(h._repo.path()).unwrap();
+
+    // No agent waiting: closing keeps the comment as a draft for the next one.
+    h.app.edit_comment(Comment { text: "why?".into(), ..Default::default() });
+    h.app.leave();
+    assert_eq!(h.app.handoff.drafts.len(), 1, "the comment being written is kept");
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
+
+    // With one waiting, a question on the whole change, nothing reviewed, and the window closed.
+    review.request(Some("Did things")).unwrap();
+    h.refreshed();
+    let status = review.status().unwrap();
+    assert_eq!((status.outcome(), status.drafts), (Outcome::Pending, 1), "still a draft while open");
+    h.app.leave();
+    let status = review.wait(None, || false, |_| {}).unwrap();
+    assert_eq!(status.outcome(), Outcome::ChangesRequested);
+    let message = status.message();
+    assert!(message.contains("before reviewing every file"), "{message}");
+    assert!(message.contains("## The whole change\nwhy?"), "{message}");
+    for path in h.paths() {
+        assert!(message.contains(&format!("- {path}\n")), "{path} is not reviewed yet: {message}");
+    }
+}
+
+#[test]
 fn reducing_the_sidebar() {
     let mut h = Harness::open(sample_repo());
     let paths = h.paths();
