@@ -1,0 +1,42 @@
+%YAML 1.2
+---
+# Astro components: a TypeScript frontmatter between `---` lines, then an HTML
+# template with `{expressions}` in TSX (they may hold JSX: `{items.map(i => <li>{i}</li>)}`).
+# Expressions inside attribute values (`class={x}`) are left to HTML.
+name: Astro
+file_extensions: [astro]
+scope: text.html.astro
+
+contexts:
+  main:
+    - match: '^(---)\s*$'
+      captures:
+        1: punctuation.section.block.begin.astro
+      embed: scope:source.ts
+      embed_scope: meta.frontmatter.astro source.ts.embedded.astro
+      escape: '^(---)\s*$'
+      escape_captures:
+        1: punctuation.section.block.end.astro
+    - include: expression
+    - include: scope:text.html.basic
+
+  expression:
+    - match: '\{'
+      scope: punctuation.section.embedded.begin.astro
+      push: expression-body
+
+  expression-body:
+    - meta_content_scope: meta.embedded.expression.astro source.tsx.embedded.astro
+    - match: '\}'
+      scope: punctuation.section.embedded.end.astro
+      pop: true
+    - match: '\{'
+      push: braces
+    - include: scope:source.tsx
+
+  braces:
+    - match: '\}'
+      pop: true
+    - match: '\{'
+      push: braces
+    - include: scope:source.tsx

@@ -103,7 +103,9 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   Syntaxes come from `two-face` (bat's set, ~200 languages; syntect's own defaults lack
   TypeScript, TOML, Dockerfile…). A file's syntax is found by extension (any case), then by
   file name (`Dockerfile`, `Makefile`), then by its first line (shebang) when the diff shows
-  line 1. Own theme in `highlight.rs` with the proposal's palette. Diffs over 5,000 lines are not
+  line 1. Languages bat lacks get our own `.sublime-syntax` in `assets/syntaxes/`, built on
+  bat's (Astro: TypeScript frontmatter, HTML, TSX expressions), listed in `OWN_SYNTAXES`; the
+  set holding them is built only when such a file shows up (rebuilding it takes ~250 ms). Own theme in `highlight.rs` with the proposal's palette. Diffs over 5,000 lines are not
   highlighted.
 - **Dependencies are optimized in debug builds too** (`[profile.dev.package."*"] opt-level = 3`):
   without it syntect takes 150–370 ms per file; with it, 15–40 ms.

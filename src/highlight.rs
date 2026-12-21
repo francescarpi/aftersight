@@ -1,6 +1,7 @@
 //! Syntax highlighting of diff lines with syntect.
 
 use std::ops::Range;
+use std::sync::OnceLock;
 
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{Color32, FontId};
@@ -8,7 +9,7 @@ use syntect::easy::HighlightLines;
 use std::str::FromStr;
 
 use syntect::highlighting::{Color, ScopeSelectors, Style, StyleModifier, Theme, ThemeItem, ThemeSettings};
-use syntect::parsing::{SyntaxReference, SyntaxSet};
+use syntect::parsing::{SyntaxDefinition, SyntaxReference, SyntaxSet};
 
 use crate::diff::{FileDiff, Line, LineKind};
 use crate::theme;
@@ -16,36 +17,66 @@ use crate::theme;
 /// Above this many lines we skip syntax highlighting to stay responsive.
 const MAX_HIGHLIGHT_LINES: usize = 5_000;
 
+/// Syntaxes bat's set does not have, built on the ones it has, with their file
+/// extensions (lowercase).
+const OWN_SYNTAXES: &[(&[&str], &str)] =
+    &[(&["astro"], include_str!("../assets/syntaxes/Astro.sublime-syntax"))];
+
 pub struct Highlighter {
     syntaxes: SyntaxSet,
+    /// bat's set plus `OWN_SYNTAXES`, built the first time one of them is needed:
+    /// rebuilding the whole set takes about 250 ms.
+    extended: OnceLock<SyntaxSet>,
 }
 
 impl Highlighter {
     pub fn new() -> Self {
         // bat's syntax set: syntect's defaults plus TypeScript/TSX, TOML, Dockerfile,
         // Kotlin, Swift, Zig, Vue, Svelte, Terraform, Nix… (~200 languages).
-        Self { syntaxes: two_face::syntax::extra_newlines() }
+        Self { syntaxes: two_face::syntax::extra_newlines(), extended: OnceLock::new() }
     }
 
-    /// Syntax for `path`: by extension (any case), then by file name (`Dockerfile`,
-    /// `Makefile`…), then by the first line of the file (shebang, `<?xml`…).
-    fn syntax_for(&self, path: &str, first_line: Option<&str>) -> &SyntaxReference {
+    /// The set that holds `path`'s syntax: the extended one for our own syntaxes.
+    fn set_for(&self, path: &str) -> &SyntaxSet {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        let own = ext.is_some_and(|e| OWN_SYNTAXES.iter().any(|(exts, _)| exts.contains(&e.as_str())));
+        if !own {
+            return &self.syntaxes;
+        }
+        self.extended.get_or_init(|| {
+            let mut builder = self.syntaxes.clone().into_builder();
+            for (_, source) in OWN_SYNTAXES {
+                let syntax = SyntaxDefinition::load_from_str(source, true, None)
+                    .expect("built-in syntax definition");
+                builder.add(syntax);
+            }
+            builder.build()
+        })
+    }
+
+    /// Syntax for `path`, and the set it belongs to: by extension (any case), then by
+    /// file name (`Dockerfile`, `Makefile`…), then by the first line of the file
+    /// (shebang, `<?xml`…).
+    fn syntax_for(&self, path: &str, first_line: Option<&str>) -> (&SyntaxSet, &SyntaxReference) {
+        let set = self.set_for(path);
         let name = path.rsplit('/').next().unwrap_or(path);
         let ext = name.rsplit_once('.').map(|(_, e)| e);
         let by_token = |t: &str| {
-            self.syntaxes
-                .find_syntax_by_extension(t)
-                .or_else(|| self.syntaxes.find_syntax_by_extension(&t.to_ascii_lowercase()))
+            set.find_syntax_by_extension(t)
+                .or_else(|| set.find_syntax_by_extension(&t.to_ascii_lowercase()))
         };
-        ext.and_then(by_token)
+        let syntax = ext
+            .and_then(by_token)
             .or_else(|| by_token(name))
-            .or_else(|| first_line.and_then(|l| self.syntaxes.find_syntax_by_first_line(l)))
-            .unwrap_or_else(|| self.syntaxes.find_syntax_plain_text())
+            .or_else(|| first_line.and_then(|l| set.find_syntax_by_first_line(l)))
+            .unwrap_or_else(|| set.find_syntax_plain_text());
+        (set, syntax)
     }
 
     /// Human-readable language name for the status bar.
     pub fn language(&self, path: &str, diff: &FileDiff) -> String {
-        self.syntax_for(path, first_line(diff)).name.clone()
+        self.syntax_for(path, first_line(diff)).1.name.clone()
     }
 
     /// Every line of a whole file, highlighted, as context lines numbered from 1.
@@ -53,7 +84,7 @@ impl Highlighter {
         let font = theme::code(12.5);
         let raw: Vec<&str> = text.lines().collect();
         let plain = raw.len() > MAX_HIGHLIGHT_LINES;
-        let syntax = self.syntax_for(path, raw.first().copied());
+        let (set, syntax) = self.syntax_for(path, raw.first().copied());
         let code_theme = code_theme();
         let mut state = HighlightLines::new(syntax, &code_theme);
         raw.iter()
@@ -62,7 +93,7 @@ impl Highlighter {
                 let text = raw.replace('\t', "    ");
                 let with_newline = format!("{text}\n");
                 let ranges =
-                    if plain { Vec::new() } else { state.highlight_line(&with_newline, &self.syntaxes).unwrap_or_default() };
+                    if plain { Vec::new() } else { state.highlight_line(&with_newline, set).unwrap_or_default() };
                 let job = build_job(&text, &ranges, None, Color32::TRANSPARENT, &font);
                 Line { kind: LineKind::Context, old_no: None, new_no: Some(i as u32 + 1), text, emph: None, job }
             })
@@ -73,7 +104,7 @@ impl Highlighter {
     pub fn highlight(&self, diff: &mut FileDiff, path: &str) {
         let font = theme::code(12.5);
         let plain = diff.line_count() > MAX_HIGHLIGHT_LINES;
-        let syntax = self.syntax_for(path, first_line(diff));
+        let (set, syntax) = self.syntax_for(path, first_line(diff));
         // Built from the current palette on every call (cheap), so a theme change
         // only needs the diffs to be highlighted again.
         let code_theme = code_theme();
@@ -89,10 +120,10 @@ impl Highlighter {
                     Vec::new()
                 } else {
                     let old = matches!(line.kind, LineKind::Context | LineKind::Del)
-                        .then(|| old_side.highlight_line(&text, &self.syntaxes).ok())
+                        .then(|| old_side.highlight_line(&text, set).ok())
                         .flatten();
                     let new = matches!(line.kind, LineKind::Context | LineKind::Add)
-                        .then(|| new_side.highlight_line(&text, &self.syntaxes).ok())
+                        .then(|| new_side.highlight_line(&text, set).ok())
                         .flatten();
                     new.or(old).unwrap_or_default()
                 };
@@ -241,7 +272,7 @@ mod tests {
     #[test]
     fn detects_languages() {
         let h = Highlighter::new();
-        let lang = |path: &str, first: Option<&str>| h.syntax_for(path, first).name.clone();
+        let lang = |path: &str, first: Option<&str>| h.syntax_for(path, first).1.name.clone();
         for (path, want) in [
             ("src/app.ts", "TypeScript"),
             ("src/App.tsx", "TypeScriptReact"),
@@ -255,10 +286,40 @@ mod tests {
             ("build.zig", "Zig"),
             ("main.tf", "Terraform"),
             ("style.SCSS", "SCSS"),
+            ("src/pages/index.astro", "Astro"),
         ] {
             assert_eq!(lang(path, None), want, "{path}");
         }
         assert_eq!(lang("bin/deploy", Some("#!/usr/bin/env bash")), "Bourne Again Shell (bash)");
         assert_eq!(lang("bin/tool", Some("#!/usr/bin/env python3")), "Python");
+    }
+
+    /// The frontmatter is TypeScript and the template is HTML with expressions.
+    #[test]
+    fn highlights_astro() {
+        let h = Highlighter::new();
+        let (set, syntax) = h.syntax_for("src/pages/index.astro", None);
+        let scopes = |text: &str| -> Vec<String> {
+            let mut state = syntect::parsing::ParseState::new(syntax);
+            let mut stack = syntect::parsing::ScopeStack::new();
+            let mut out = Vec::new();
+            for line in text.split_inclusive('\n') {
+                for (_, op) in state.parse_line(line, set).unwrap() {
+                    stack.apply(&op).unwrap();
+                    out.push(format!("{stack:?}"));
+                }
+            }
+            out
+        };
+        let all = scopes(concat!(
+            "---\nconst items: string[] = [];\n---\n",
+            "<ul>{items.map((i) => <li>{i}</li>)}</ul>\n",
+            "<style>\n  ul { color: red; }\n</style>\n",
+        ));
+        let has = |part: &str| all.iter().any(|s| s.contains(part));
+        assert!(has("source.ts.embedded.astro") && has("storage.type.ts"), "{all:#?}");
+        assert!(has("entity.name.tag.tsx"), "JSX inside an expression: {all:#?}");
+        assert!(has("support.type.property-name.css"), "the expression must end: {all:#?}");
+        assert!(!all.last().unwrap().contains("source.tsx"), "{all:#?}");
     }
 }

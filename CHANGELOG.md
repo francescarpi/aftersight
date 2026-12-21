@@ -8,6 +8,9 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+- Astro components (`.astro`) are highlighted: the frontmatter as TypeScript, the template
+  as HTML, and the `{expressions}` in it as TSX.
+
 ## 0.8.0 - 2026-12-19
 
 - Downloads for Linux and Windows, on x86_64 and ARM: the binary, with the window and the
