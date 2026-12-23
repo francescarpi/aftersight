@@ -169,7 +169,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   `Window::shared`), never otherwise. Before it exists, the values kept by older versions
   (`app.ron`, `tui.json`) are used.
 - Shortcuts: `⌘R` refresh, `⌘O` open, `⌘P` filter, `⌘,` settings, `n/p` (or `Ctrl+N/P`) file, `j/k` (or
-  up/down arrows) and `h/l` (or left/right arrows) scroll, `r` reviewed, `⌘S` reduce or expand the sidebar, `c` comment on the file, `Shift+C` on the whole change, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
+  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `c` comment on the file, `Shift+C` on the whole change, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
   `Ctrl+N/P` is the real Control key on every platform.
 
 ### Settings (⌘, or the gear button)
@@ -197,7 +197,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   the row height and the gutter widths.
 
 ### Reviewed files
-- Every changed file can be marked as **reviewed**: `r`, the "Reviewed" button in the file
+- Every changed file can be marked as **reviewed**: `Space`, the "Reviewed" button in the file
   header, or the round check box on each sidebar row. Marking the selected file (any of the
   three ways) selects the next file still to review (or the previous one if it was the last).
   Marking another file from the sidebar leaves the selection alone.

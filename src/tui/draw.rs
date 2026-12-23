@@ -778,7 +778,7 @@ fn status_bar(tui: &Tui, f: &mut Frame, area: Rect) {
                 vec![
                     key("n/p", "file"),
                     key("j/k", "line"),
-                    key("r", "reviewed"),
+                    key("Space", "reviewed"),
                     key("v", "view"),
                     key("/", "filter"),
                     key("V", "pick lines"),
@@ -907,7 +907,7 @@ fn drafts_panel(tui: &Tui, f: &mut Frame, area: Rect, selected: usize) {
 const HELP: &[(&str, &[(&str, &str)])] = &[
     ("Files", &[
         ("n / p", "next / previous file (pending ones first)"),
-        ("r", "mark as reviewed, and go to the next one to review"),
+        ("Space", "mark as reviewed, and go to the next one to review"),
         ("1 2 3, Tab", "All, Staged or Unstaged changes"),
         ("/", "filter files (Esc afterwards clears it)"),
         ("s", "sidebar: just the progress and a mark per file, or all"),
@@ -915,7 +915,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
     ]),
     ("Diff", &[
         ("j / k, ↓ ↑", "line cursor (g / G first / last)"),
-        ("Space, PgDn PgUp", "a page down / up (Ctrl+D Ctrl+U half)"),
+        ("PgDn PgUp", "a page down / up (Ctrl+F Ctrl+B too, Ctrl+D Ctrl+U half)"),
         ("h / l, ← →", "scroll sideways"),
         ("v", "unified or side by side"),
         ("e / E", "on a hunk header: 20 more unchanged lines / all"),

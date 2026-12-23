@@ -115,14 +115,14 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Next / previous file | `n` / `p`, `Ctrl+N` / `Ctrl+P` | `n` / `p` |
 | Scroll down / up (terminal: move the line cursor) | `j` / `k`, `↓` / `↑` | `j` / `k`, `↓` / `↑` |
 | First / last line | — | `g` / `G` |
-| Page down / up | — | `Space`, `PageDown` / `PageUp` |
+| Page down / up | — | `PageDown` / `PageUp`, `Ctrl+F` / `Ctrl+B` |
 | Half a page down / up | — | `Ctrl+D` / `Ctrl+U` |
 | Scroll sideways | `h` / `l`, `←` / `→` | `h` / `l`, `←` / `→` |
 | Scope: All, Staged, Unstaged | sidebar tabs | `1` / `2` / `3`, `Tab` |
 | Toggle unified / side-by-side view | `v` | `v` |
 | Show more unchanged lines / all of them | arrows on the hunk header | `e` / `E` on a hunk header |
 | Filter files | `⌘P` (`Esc` leaves it) | `/` (`Enter` done, `Esc` clears it) |
-| Mark as reviewed and go to the next file | `r` | `r` |
+| Mark as reviewed and go to the next file | `Space` | `Space` |
 | Pick lines to comment on | `+` in the gutter, or drag over the numbers | `V`, or drag with the mouse |
 | Comment on the picked lines, or on the file | `c` | `c` |
 | Comment on the whole change | `Shift+C` | `Shift+C` |

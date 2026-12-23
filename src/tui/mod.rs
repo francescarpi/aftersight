@@ -174,13 +174,13 @@ impl Tui {
             KeyCode::Char('b') if ctrl => self.page(-page),
             KeyCode::Char('j') | KeyCode::Down => self.move_cursor(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_cursor(-1),
-            KeyCode::Char(' ') | KeyCode::PageDown => self.page(page),
+            KeyCode::PageDown => self.page(page),
             KeyCode::PageUp => self.page(-page),
             KeyCode::Char('g') | KeyCode::Home => self.move_cursor(isize::MIN / 2),
             KeyCode::Char('G') | KeyCode::End => self.move_cursor(isize::MAX / 2),
             KeyCode::Char('l') | KeyCode::Right => self.hscroll_by(HSCROLL_CHARS),
             KeyCode::Char('h') | KeyCode::Left => self.hscroll_by(-HSCROLL_CHARS),
-            KeyCode::Char('r') => {
+            KeyCode::Char(' ') => {
                 if let Some(path) = self.app.selected.clone() {
                     self.app.toggle_reviewed(&path);
                 }

@@ -468,7 +468,7 @@ mod tests {
         (repo, review)
     }
 
-    /// What pressing `r` on each file does.
+    /// What pressing `Space` on each file does.
     fn mark(review: &Review, paths: &[&str]) {
         let mut reviews = Reviews::load(Some(review.git_dir.clone()));
         for f in git::snapshot(&review.root).unwrap().files.iter().filter(|f| paths.contains(&f.path.as_str())) {

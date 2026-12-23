@@ -220,7 +220,7 @@ pub fn review_toggle(ui: &mut Ui, reviewed: bool) -> Response {
     let font = theme::ui_font(12.5);
     let color = if reviewed { pal().add } else { pal().text };
     let label = ui.painter().layout_no_wrap("Reviewed".to_owned(), font, color);
-    let key = ui.painter().layout_no_wrap("R".to_owned(), theme::mono(10.0), pal().muted);
+    let key = ui.painter().layout_no_wrap("Space".to_owned(), theme::mono(10.0), pal().muted);
     let size = vec2(12.0 + 15.0 + 8.0 + label.size().x + 8.0 + key.size().x + 8.0 + 10.0, 30.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     let hovered = response.hovered();
@@ -244,6 +244,6 @@ pub fn review_toggle(ui: &mut Ui, reviewed: bool) -> Response {
     painter.galley(pos2(x, rect.center().y - label.size().y / 2.0), label, color);
     kbd_box(painter, pos2(x + lw + 8.0, rect.center().y), key);
 
-    let tip = if reviewed { "Mark as not reviewed (r)" } else { "Mark as reviewed and go to the next file (r)" };
+    let tip = if reviewed { "Mark as not reviewed (Space)" } else { "Mark as reviewed and go to the next file (Space)" };
     response.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand)
 }

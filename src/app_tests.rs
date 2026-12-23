@@ -268,6 +268,21 @@ fn n_and_p_move_between_files() {
 }
 
 #[test]
+fn space_marks_the_selected_file_as_reviewed() {
+    let mut h = Harness::open(sample_repo());
+    let reviewed = |h: &Harness, path: &str| {
+        let files = &h.app.snapshot.as_ref().unwrap().files;
+        h.app.reviews.is_reviewed(files.iter().find(|f| f.path == path).unwrap())
+    };
+    let first = h.app.selected.clone().unwrap();
+    h.press(egui::Key::R);
+    assert!(!reviewed(&h, &first), "`r` no longer marks");
+    h.press(egui::Key::Space);
+    assert!(reviewed(&h, &first));
+    assert_ne!(h.app.selected.as_ref(), Some(&first), "on to the next one to review");
+}
+
+#[test]
 fn commenting_and_approving_for_an_agent() {
     let mut h = Harness::open(sample_repo());
     let review = Review::of(h._repo.path()).unwrap();

@@ -137,7 +137,7 @@ fn strip(app: &mut App, ui: &mut Ui) {
 
             let files: Vec<FileRow> = app.visible_files().into_iter().map(|f| file_row_of(app, f)).collect();
             let mut clicked = None;
-            // A new selection (`n`, `p`, `r`) is brought into view.
+            // A new selection (`n`, `p`, `Space`) is brought into view.
             let shown = ui.scope_id().with("shown");
             let moved = ui.data(|d| d.get_temp::<Option<String>>(shown)) != Some(app.selected.clone());
             ui.data_mut(|d| d.insert_temp(shown, app.selected.clone()));
@@ -474,7 +474,7 @@ fn file_row(ui: &mut Ui, file: &FileRow, selected: bool) -> (egui::Response, boo
     let check_center = pos2(inner.right() - 16.0, cy);
     let check_rect = Rect::from_center_size(check_center, vec2(24.0, 24.0));
     let check = ui.interact(check_rect, ui.scope_id().with(("review", &file.path)), Sense::click());
-    let tip = if file.reviewed { "Mark as not reviewed" } else { "Mark as reviewed (r)" };
+    let tip = if file.reviewed { "Mark as not reviewed" } else { "Mark as reviewed (Space)" };
     let check = check.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand);
 
     let painter = ui.painter();

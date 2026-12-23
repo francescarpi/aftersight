@@ -692,7 +692,7 @@ impl App {
                 (Key::H, "scroll-left"),
                 (Key::ArrowLeft, "scroll-left"),
                 (Key::V, "toggle-view"),
-                (Key::R, "toggle-reviewed"),
+                (Key::Space, "toggle-reviewed"),
                 (Key::C, "comment"),
             ] {
                 if i.consume_key(Modifiers::NONE, key) {

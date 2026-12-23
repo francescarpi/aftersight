@@ -142,7 +142,7 @@ fn status_bar(app: &mut App, shared: &mut Shared, ui: &mut Ui) {
                 let notice = update::notice(app, &mut shared.updates, ui);
 
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let hint = "n / p  file · h j k l  scroll · r  reviewed · c  comment · v  view";
+                    let hint = "n / p  file · h j k l  scroll · Space  reviewed · c  comment · v  view";
                     if !notice || ui.available_width() > 560.0 {
                         ui.label(small(hint.into(), pal().muted));
                     }

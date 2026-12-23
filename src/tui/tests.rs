@@ -186,7 +186,7 @@ fn scrolls_and_stays_within_the_diff() {
     assert_eq!(h.tui.cursor, 1);
     h.press(KeyCode::Char('j'));
     assert_eq!((h.tui.cursor, h.tui.app.scroll.offset), (2, 0.0));
-    h.press(KeyCode::Char(' '));
+    h.press(KeyCode::PageDown);
     assert!(h.tui.app.scroll.offset > 0.0);
     h.press(KeyCode::End);
     let max = h.tui.app.scroll.content_h - h.tui.app.scroll.viewport_h;
@@ -201,7 +201,7 @@ fn scrolls_and_stays_within_the_diff() {
 fn marking_reviewed_moves_on_and_regroups() {
     let mut h = Harness::open(repo());
     let first = h.selected();
-    h.press(KeyCode::Char('r'));
+    h.press(KeyCode::Char(' '));
     assert!(h.tui.app.reviews.is_reviewed(h.tui.app.snapshot.as_ref().unwrap().files.iter().find(|f| f.path == first).unwrap()));
     assert_ne!(h.selected(), first);
     let screen = h.screen();
@@ -313,7 +313,7 @@ fn hands_the_comments_over_and_closes_when_the_agent_knows() {
     h.typing("redo");
     h.press(KeyCode::Esc);
     for _ in 0..3 {
-        h.press(KeyCode::Char('r'));
+        h.press(KeyCode::Char(' '));
     }
     h.settle("the hand-over", |app| app.handoff.drafts.is_empty());
     let status = review.wait(None, || false, |_| {}).unwrap();
@@ -564,7 +564,7 @@ fn reducing_the_sidebar() {
         .filter_map(|r| if let super::ListRow::File(p) = r { Some(p.clone()) } else { None })
         .collect();
     assert_eq!(files, order);
-    h.press(KeyCode::Char('r'));
+    h.press(KeyCode::Char(' '));
     assert!(h.screen().contains("1/3") && h.screen().contains('✓'), "{}", h.screen());
     let row = h.tui.list_rows.iter().position(|r| *r == super::ListRow::File(order[2].clone())).unwrap();
     let area = h.tui.list_area;

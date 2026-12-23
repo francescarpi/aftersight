@@ -8,6 +8,9 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+- `Space` marks a file as reviewed, instead of `r`, in the window and in `aftersight tui`. In
+  the terminal, `Space` no longer goes a page down: use `PageDown` or `Ctrl+F`.
+
 ## 0.9.1 - 2026-12-21
 
 - Closing AfterSight (the window or the terminal) before reviewing every file gives your
