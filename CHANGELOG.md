@@ -10,6 +10,8 @@ turns that section into the next version and its release notes.
 
 - `Space` marks a file as reviewed, instead of `r`, in the window and in `aftersight tui`. In
   the terminal, `Space` no longer goes a page down: use `PageDown` or `Ctrl+F`.
+- `Shift+K` and `Shift+J` show 20 more unchanged lines above or below a hunk: in the window,
+  the one under the mouse (or in the middle of the view); in the terminal, the cursor's.
 
 ## 0.9.1 - 2026-12-21
 

@@ -420,6 +420,28 @@ fn expanding_folds() {
 }
 
 #[test]
+fn shift_k_and_j_show_more_of_the_hunk() {
+    let mut h = Harness::open(repo());
+    h.show("a.txt");
+    h.settle("the whole file", |app| app.loaded.as_ref().is_some_and(|l| !l.diff.source.is_empty()));
+    h.frame();
+    assert_eq!(h.tui.app.layout.hidden, [46, 47]);
+    h.press(KeyCode::Char('g'));
+    h.press(KeyCode::Char('j'));
+    let line = h.tui.line_of(h.tui.cursor);
+    assert_eq!(line, Some((false, 47)));
+    h.press(KeyCode::Char('J'));
+    assert_eq!(h.tui.app.layout.hidden, [46, 27]);
+    assert!(h.screen().contains("line 73"), "the new lines are in sight: {}", h.screen());
+    h.press(KeyCode::Char('g'));
+    h.press(KeyCode::Char('j'));
+    h.press(KeyCode::Char('K'));
+    assert_eq!(h.tui.app.layout.hidden, [26, 27]);
+    assert!(h.screen().contains("line 27"), "{}", h.screen());
+    assert_eq!(h.tui.line_of(h.tui.cursor), line, "the cursor stays on its line");
+}
+
+#[test]
 fn filtering_files() {
     let mut h = Harness::open(repo());
     h.press(KeyCode::Char('/'));

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
-use crate::diff::{self, Expand, Fold, Layout};
+use crate::diff::{self, EXPAND_STEP, Expand, Fold, Layout, Row};
 use crate::git::{self, FileEntry, Scope, Snapshot, Stats};
 use crate::fonts::Fonts;
 use crate::handoff::{Comment, Handoff, Lines};
@@ -92,6 +92,8 @@ pub struct App {
     pub line_drag: Option<ui::diff_view::LineDrag>,
 
     pub scroll: ScrollInfo,
+    /// The row of the diff under the mouse, if any.
+    pub hovered_row: Option<usize>,
     /// Scroll to this offset on the next frame.
     pub pending_scroll: Option<f32>,
     /// Horizontal scroll offset to apply on the next frame (`h` / `l`).
@@ -151,6 +153,7 @@ impl App {
             comment: None,
             line_drag: None,
             scroll: ScrollInfo::default(),
+            hovered_row: None,
             pending_scroll: None,
             pending_hscroll: None,
             focus_filter: false,
@@ -618,6 +621,46 @@ impl App {
         self.update_layout();
     }
 
+    /// Show more unchanged lines above or below the hunk that `row` belongs to, and scroll so
+    /// that they are in sight. `row_h` is a row's height in the units of `scroll`.
+    pub fn expand_around(&mut self, row: usize, below: bool, row_h: f32) {
+        let Some(g) = diff::fold_near(&self.layout, row, below) else { return };
+        let rows = &self.layout.rows;
+        let before = rows.len();
+        // Where the new lines go: under the header, or before the blank row over the next one.
+        let Some(header) = rows.iter().position(|r| matches!(*r, Row::Hunk(h) | Row::Fold(h) if h == g)) else { return };
+        let at = if below && rows[header] == Row::Hunk(g) { header.saturating_sub(1) } else { header };
+        let how = match self.layout.hidden[g] {
+            n if n <= EXPAND_STEP => Expand::All,
+            _ if below => Expand::Down,
+            _ => Expand::Up,
+        };
+        self.expand_fold(g, how);
+
+        let added = self.layout.rows.len().saturating_sub(before);
+        let top = at as f32 * row_h;
+        let offset = self.pending_scroll.unwrap_or(self.scroll.offset);
+        let to = if below {
+            // The header after them too, if there is one.
+            let end = (at + added + 2).min(self.layout.rows.len()) as f32 * row_h;
+            offset.max((end - self.scroll.viewport_h).min(top))
+        } else {
+            offset.min(top)
+        };
+        if to != offset {
+            self.pending_scroll = Some(to);
+        }
+    }
+
+    /// The hunk the keys act on in the window, as one of its rows: the one under the mouse, or
+    /// else the one in the middle of the view.
+    fn row_in_focus(&self) -> usize {
+        self.hovered_row.unwrap_or_else(|| {
+            let offset = self.pending_scroll.unwrap_or(self.scroll.offset);
+            ((offset + self.scroll.viewport_h / 2.0) / theme::row_h()) as usize
+        })
+    }
+
     /// The theme or code size changed: highlighted diffs must be loaded again.
     pub fn restyle(&mut self) {
         self.show_selected();
@@ -680,6 +723,12 @@ impl App {
             if i.consume_key(Modifiers::SHIFT, Key::C) {
                 actions.push("comment-all");
             }
+            if i.consume_key(Modifiers::SHIFT, Key::K) {
+                actions.push("more-above");
+            }
+            if i.consume_key(Modifiers::SHIFT, Key::J) {
+                actions.push("more-below");
+            }
             for (key, action) in [
                 (Key::J, "scroll-down"),
                 (Key::ArrowDown, "scroll-down"),
@@ -724,6 +773,8 @@ impl App {
                 }
                 "comment" => self.comment_file(),
                 "comment-all" => self.edit_comment(Comment::default()),
+                "more-above" => self.expand_around(self.row_in_focus(), false, theme::row_h()),
+                "more-below" => self.expand_around(self.row_in_focus(), true, theme::row_h()),
                 "toggle-view" => {
                     self.view = match self.view {
                         ViewMode::Unified => ViewMode::Split,

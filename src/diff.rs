@@ -387,6 +387,20 @@ pub fn layout(diff: &FileDiff, folds: &[Fold], split: bool) -> Layout {
     Layout { rows, hidden }
 }
 
+/// The fold to open for more unchanged lines above or below the hunk that `row` belongs to.
+/// Hunks that joined count as one, so it is the nearest fold that still hides something.
+pub fn fold_near(layout: &Layout, row: usize, below: bool) -> Option<usize> {
+    let hunks = layout.hidden.len().checked_sub(1)?;
+    let hunk = (layout.rows.iter().take(row + 1).rev())
+        .find_map(|r| match *r {
+            Row::Hunk(h) | Row::Line(h, _) | Row::Pair(Some((h, _)), _) | Row::Pair(None, Some((h, _))) => Some(h),
+            _ => None,
+        })
+        .unwrap_or(0);
+    let hides = |g: &usize| layout.hidden[*g] > 0;
+    if below { (hunk + 1..=hunks).find(hides) } else { (0..=hunk.min(hunks)).rev().find(hides) }
+}
+
 /// Apply one click on an expand button of fold `g` to `fold`.
 pub fn expand(fold: &mut Fold, hidden: u32, how: Expand) {
     match how {

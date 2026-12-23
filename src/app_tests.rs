@@ -268,6 +268,45 @@ fn n_and_p_move_between_files() {
 }
 
 #[test]
+fn shift_k_and_j_show_more_of_the_hunk() {
+    let mut h = Harness::open(sample_repo());
+    h.show("two.txt");
+    let hidden = |h: &Harness| h.app.layout.hidden.clone();
+    let shift = egui::Modifiers::SHIFT;
+    assert_eq!(hidden(&h), [36, 43, 27]);
+
+    // The hunk under the mouse.
+    let first = h.app.layout.rows.iter().position(|r| *r == Row::Line(0, 0));
+    h.app.hovered_row = first;
+    h.press_with(egui::Key::K, shift);
+    assert_eq!(hidden(&h), [16, 43, 27]);
+    h.app.hovered_row = first;
+    h.press_with(egui::Key::J, shift);
+    assert_eq!(hidden(&h), [16, 23, 27]);
+    // What is left, and then nothing more above.
+    for _ in 0..2 {
+        h.app.hovered_row = first;
+        h.press_with(egui::Key::K, shift);
+        assert_eq!(hidden(&h), [0, 23, 27]);
+    }
+
+    // Without the mouse, the one in the middle of the view: at the end, still in the lines
+    // shown below the first hunk.
+    h.app.hovered_row = None;
+    h.app.pending_scroll = Some(h.app.scroll.content_h - h.app.scroll.viewport_h);
+    h.frame();
+    h.press_with(egui::Key::J, shift);
+    assert_eq!(hidden(&h), [0, 3, 27]);
+
+    // Once the hunks join they count as one: below the first is what follows the second.
+    for left in [[0, 0, 27], [0, 0, 7], [0, 0, 0]] {
+        h.app.hovered_row = h.app.layout.rows.iter().position(|r| *r == Row::Line(0, 0));
+        h.press_with(egui::Key::J, shift);
+        assert_eq!(hidden(&h), left);
+    }
+}
+
+#[test]
 fn space_marks_the_selected_file_as_reviewed() {
     let mut h = Harness::open(sample_repo());
     let reviewed = |h: &Harness, path: &str| {

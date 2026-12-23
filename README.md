@@ -120,6 +120,7 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Scroll sideways | `h` / `l`, `←` / `→` | `h` / `l`, `←` / `→` |
 | Scope: All, Staged, Unstaged | sidebar tabs | `1` / `2` / `3`, `Tab` |
 | Toggle unified / side-by-side view | `v` | `v` |
+| Show more unchanged lines above / below the hunk | `Shift+K` / `Shift+J` (the hunk under the mouse, or in the middle) | `Shift+K` / `Shift+J` (the cursor's hunk) |
 | Show more unchanged lines / all of them | arrows on the hunk header | `e` / `E` on a hunk header |
 | Filter files | `⌘P` (`Esc` leaves it) | `/` (`Enter` done, `Esc` clears it) |
 | Mark as reviewed and go to the next file | `Space` | `Space` |

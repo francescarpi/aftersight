@@ -244,6 +244,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if let Some((g, how)) = expand {
         app.expand_fold(g, how);
     }
+    let content_top = out.inner_rect.top() - out.state.clamped_offset().y;
+    app.hovered_row = (ui.ctx().pointer_hover_pos())
+        .filter(|p| out.inner_rect.contains(*p))
+        .map(|p| ((p.y - content_top) / theme::row_h()) as usize)
+        .filter(|row| *row < rows.len());
     app.scroll = ScrollInfo {
         offset: out.state.clamped_offset().y,
         viewport_h: out.inner_rect.height(),

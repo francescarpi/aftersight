@@ -169,7 +169,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   `Window::shared`), never otherwise. Before it exists, the values kept by older versions
   (`app.ron`, `tui.json`) are used.
 - Shortcuts: `⌘R` refresh, `⌘O` open, `⌘P` filter, `⌘,` settings, `n/p` (or `Ctrl+N/P`) file, `j/k` (or
-  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `c` comment on the file, `Shift+C` on the whole change, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
+  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
   `Ctrl+N/P` is the real Control key on every platform.
 
 ### Settings (⌘, or the gear button)
@@ -303,7 +303,10 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   open per diff (`diff::Fold`, `down` lines from its top, `up` from its bottom) and caches
   the rows built by `diff::layout` (`App::layout`), which every view and the minimap use. Buttons sit in the hunk header's gutter: ↑ shows 20 lines above the hunk,
   ↓ 20 below the previous one, ↕ all when 20 or fewer are left; a fully open fold drops the
-  header and the hunks join.
+  header and the hunks join. `Shift+K` / `Shift+J` do it from the keyboard, in the window and
+  the terminal (`App::expand_around`): the hunk is the one under the mouse, or in the middle of
+  the view (`row_in_focus`), or the terminal cursor's; joined hunks count as one
+  (`diff::fold_near`), and the view scrolls only if needed to show the new lines.
 - Side-by-side view: runs of deleted and added lines are paired row by row; the changed word
   is highlighted by stripping the common prefix and suffix of each pair. Both halves share
   one horizontal scroll: the content is widened by what the longest line overflows a half,

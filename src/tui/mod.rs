@@ -216,6 +216,8 @@ impl Tui {
                 self.share(shared::VIEW, self.app.view.key());
                 self.keep_cursor_on_its_line();
             }
+            KeyCode::Char('K') => self.expand_around(false),
+            KeyCode::Char('J') => self.expand_around(true),
             KeyCode::Char('e') => self.expand(false),
             KeyCode::Char('E') => self.expand(true),
             KeyCode::Char('c') => match self.picked_lines() {
@@ -306,6 +308,17 @@ impl Tui {
             self.app.pending_scroll = Some((self.app.scroll.offset + moved).max(0.0));
             self.cursor = now;
         }
+    }
+
+    /// Show more unchanged lines above or below the hunk the cursor is in. The cursor (and the
+    /// other end of the picked lines) stays on its line.
+    fn expand_around(&mut self, below: bool) {
+        let before = self.app.layout.clone();
+        self.app.expand_around(self.cursor, below, 1.0);
+        let rows = &self.app.layout.rows;
+        let now = |i: usize| before.rows.get(i).and_then(|r| rows.iter().position(|x| x == r)).unwrap_or(i);
+        self.cursor = now(self.cursor);
+        self.anchor = self.anchor.map(now);
     }
 
     /// After a change of view, the cursor is on the row of the same line in the new rows.

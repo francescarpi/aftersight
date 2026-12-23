@@ -918,6 +918,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         ("PgDn PgUp", "a page down / up (Ctrl+F Ctrl+B too, Ctrl+D Ctrl+U half)"),
         ("h / l, ← →", "scroll sideways"),
         ("v", "unified or side by side"),
+        ("K / J", "20 more unchanged lines above / below the hunk"),
         ("e / E", "on a hunk header: 20 more unchanged lines / all"),
     ]),
     ("Comments for the agent", &[
