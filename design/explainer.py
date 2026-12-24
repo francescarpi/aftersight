@@ -206,8 +206,8 @@ STEPS = [
     (5.0, 14.0, 1, "Your coding agent changes the code"),
     (14.0, 22.0, 2, "Then it asks you for a review, and waits"),
     (22.0, 34.0, 3, "Read each diff. Comment where you want a change"),
-    (34.0, 43.0, 4, "Press  r  when a file looks good"),
-    (43.0, 52.0, 5, "At 100%, the agent gets your comments"),
+    (34.0, 43.0, 4, "Press  Space  when a file looks good"),
+    (43.0, 52.0, 5, "Done? Close and notify the agent"),
     (52.0, 63.0, 6, "Next round: only what it touched comes back"),
     (63.0, 71.0, 7, "Nothing left to change? It suggests the commit"),
 ]
@@ -250,6 +250,10 @@ REVIEW = [
     (60.0, {"tests", "client", "retry"}, "retry"),
 ]
 KEYS = [35.0, 38.0, 41.0, 57.0, 60.0]
+# When "Close and notify agent" is clicked, and when there is something to tell the agent
+# (a comment, or every file reviewed), so it can be.
+END_CLICKS = [44.1, 63.1]
+CAN_END = [(30.0, ROUND2), (60.0, 1e9)]
 
 DIFFS = {
     ("client", 1): [
@@ -300,6 +304,8 @@ DIFFS = {
 WX, WY, WW, WH = 800, 160, 1060, 770
 SIDE = 310
 TX, TY, TW, TH = 60, 160, 690, 770
+# "Close and notify agent", in the agent's bar.
+END_BUTTON = (WX + WW - 260, WY + 72, 244, 37)
 
 
 def window_shown(t):
@@ -352,14 +358,14 @@ def draw_caption(t):
             cx, cy = 120, 86 + dy
             dot(cx, cy - 2, 34, VIOLET, alpha)
             text(str(n), cx, cy + 14, 44, NOTE, True, (1, 1, 1), alpha, "c")
-            if "  r  " in s:
-                left, right = s.split("  r  ")
+            if "  Space  " in s:
+                left, right = s.split("  Space  ")
                 x = 175
                 x += text(left, x, cy + 20, 64, NOTE, True, INK, alpha) + 18
-                fill(x, cy - 34, 52, 58, (1, 1, 1), alpha, 9)
-                rrect("capkey", x, cy - 34, 52, 58, 9, width=3, alpha=alpha)
-                text("r", x + 26, cy + 10, 40, CODE, True, VIOLET, alpha, "c")
-                text(right, x + 70, cy + 20, 64, NOTE, True, INK, alpha)
+                fill(x, cy - 34, 150, 58, (1, 1, 1), alpha, 9)
+                rrect("capkey", x, cy - 34, 150, 58, 9, width=3, alpha=alpha)
+                text("Space", x + 75, cy + 8, 36, CODE, True, VIOLET, alpha, "c")
+                text(right, x + 168, cy + 20, 64, NOTE, True, INK, alpha)
             else:
                 text(s, 175, cy + 20, 64, NOTE, True, INK, alpha)
 
@@ -505,10 +511,8 @@ def window_body(t, outline, inner):
     by = WY + 64
     fill(WX + 2, by + 2, WW - 4, 50, VIOLET, 0.12 * a, 0)
     rough("agent-bar", [(WX, by + 52), (WX + WW, by + 52)], width=2, color=VIOLET, alpha=a * 0.6)
-    if done and not round2:
-        msg, sub = "All reviewed", "sending your comment to the agent..."
-    elif done:
-        msg, sub = "All reviewed", "no comments: approved"
+    if done:
+        msg, sub = "All reviewed", "close to let the agent know"
     elif round2:
         msg, sub = "Agent waiting", "\u201cUse a constant for the retry count\u201d"
     else:
@@ -519,6 +523,12 @@ def window_body(t, outline, inner):
         dot(WX + 30, by + 26, 7 + 1.5 * math.sin(t * 5), VIOLET, a)
     w = text(msg, WX + 50, by + 35, 26, HAND, True, VIOLET, a)
     text(sub, WX + 50 + w + 14, by + 35, 24, HAND, False, INK, a)
+    # Faint until there is something to tell the agent.
+    bx, y, bw, bh = END_BUTTON
+    on = max(ease(seg(t, on, on + 0.4)) for on, off in CAN_END if t < off)
+    pressed = any(k <= t < k + 0.2 for k in END_CLICKS)
+    fill(bx, y, bw, bh, INK if pressed else VIOLET, a * lerp(0.3, 1.0, on), 8)
+    text("Close and notify agent", bx + bw / 2, y + 26, 22, HAND, True, (1, 1, 1), a, "c")
 
     sidebar(t, a)
     diff_area(t, a)
@@ -647,7 +657,7 @@ def comment_box(t, x, y, w, h, a, p):
         fill(x + w - bw - 18, y + h - 48, bw, 34, VIOLET, a, 8)
         text("Save", x + w - bw / 2 - 18, y + h - 24, 22, HAND, True, (1, 1, 1), a, "c")
     else:
-        text("Draft: it goes to the agent at 100%", x + w - 18, y + h - 22, 21, HAND, False, SOFT, a, "r")
+        text("Draft: sent when you close and notify", x + w - 18, y + h - 22, 21, HAND, False, SOFT, a, "r")
 
 
 def keycap(t, a):
@@ -659,15 +669,21 @@ def keycap(t, a):
             c.save()
             c.translate(x, y)
             c.scale(s, s)
-            fill(-42, -42, 84, 84, (1, 1, 1), a * fade, 14)
-            rrect("key" + str(k), -42, -42, 84, 84, 14, width=3.5, color=VIOLET, alpha=a * fade)
-            text("r", 0, 18, 56, CODE, True, VIOLET, a * fade, "c")
+            fill(-85, -38, 170, 76, (1, 1, 1), a * fade, 14)
+            rrect("key" + str(k), -85, -38, 170, 76, 14, width=3.5, color=VIOLET, alpha=a * fade)
+            text("Space", 0, 14, 42, CODE, True, VIOLET, a * fade, "c")
             c.restore()
             text("reviewed!", x, y + 76, 30, NOTE, True, GREEN, a * fade, "c")
 
 
 def cursor(t):
-    """The mouse, for the comment."""
+    """The mouse: for the comment, and to end each review."""
+    for k in END_CLICKS:
+        if k - 1.5 <= t < k + 0.6:
+            p = ease(seg(t, k - 1.5, k - 0.3))
+            bx, by, bw, bh = END_BUTTON
+            x, y = lerp(1600, bx + bw * 0.6, p), lerp(800, by + bh * 0.6, p)
+            pointer(x, y, ease(seg(t, k - 1.5, k - 1.1)) * (1 - ease(seg(t, k + 0.3, k + 0.6))), t, [k])
     keys = [(23.2, (1700, 980)), (24.6, (WX + SIDE + 32, WY + 116 + 112 + 4 * 40 - 12)), (30.0, (WX + SIDE + 32, WY + 116 + 112 + 4 * 40 - 12)),
             (29.0, None)]
     if not (23.2 <= t < 31.5):
@@ -685,7 +701,12 @@ def cursor(t):
         p = ease(seg(t, 28.9, 29.6))
         x, y = lerp(x2, save[0], p), lerp(y2, save[1], p)
     alpha = ease(seg(t, 23.2, 23.6)) * (1 - ease(seg(t, 30.6, 31.4)))
-    for click in (25.6, 29.8):
+    pointer(x, y, alpha, t, (25.6, 29.8))
+
+
+def pointer(x, y, alpha, t, clicks):
+    """The arrow, with a ring that spreads at each click."""
+    for click in clicks:
         if click <= t < click + 0.5:
             r = 10 + 40 * seg(t, click, click + 0.5)
             rough("click" + str(click), circle_pts(x, y, r, 30), width=3, color=VIOLET, alpha=alpha * (1 - seg(t, click, click + 0.5)), smooth=True, amp=0.5)
@@ -719,7 +740,7 @@ def draw_flights(t):
         envelope(x, y, s, 1 - seg(t, 47.4, 47.8))
     if 45.3 <= t < 51.6:
         a = ease(seg(t, 45.3, 45.9)) * (1 - ease(seg(t, 51.0, 51.6)))
-        text("The window closes by itself", WX + WW / 2, WY + WH / 2 + 120, 48, NOTE, True, SOFT, a, "c")
+        text("The window closes", WX + WW / 2, WY + WH / 2 + 120, 48, NOTE, True, SOFT, a, "c")
         text("and your comments go to the agent", WX + WW / 2, WY + WH / 2 + 175, 40, NOTE, False, SOFT, a, "c")
     # Step 7: approved.
     if 64.6 <= t < 71.0:
