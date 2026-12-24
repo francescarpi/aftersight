@@ -8,6 +8,8 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-24
+
 - *Close and notify agent*, a button in the agent's bar (`⌘⇧Enter`; `F` or a click in the
   terminal), ends the review whenever you want: the agent gets your comments, even if you have
   not reviewed every file, or your approval if everything is reviewed and there are none.
