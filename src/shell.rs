@@ -287,10 +287,10 @@ impl Shell {
         self.shared.fonts.update(ctx, settings.ui_font.as_deref(), settings.code_font.as_deref());
     }
 
-    /// Close the windows whose review an agent asked for, once the agent knows how it ended.
+    /// Close the windows whose review the user has ended.
     fn close_finished(&mut self, ctx: &egui::Context) {
         for i in (0..self.windows.len()).rev() {
-            if !std::mem::take(&mut self.windows[i].app.finished) {
+            if !self.windows[i].app.finished {
                 continue;
             }
             if i > 0 {
@@ -341,7 +341,7 @@ impl Shell {
 }
 
 impl eframe::App for Shell {
-    /// Quitting (⌘Q too) closes every window: their agents get the comments so far. Not when
+    /// Quitting (⌘Q too) closes every window: their agents get the reviews as they are. Not when
     /// restarting for an update, which opens them again.
     fn on_exit(&mut self) {
         if !self.restarting {

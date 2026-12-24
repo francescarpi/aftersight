@@ -129,6 +129,7 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Comment on the whole change | `Shift+C` | `Shift+C` |
 | List the comments | the agent bar | `L` |
 | Close a comment (it is kept as a draft) | `⌘Enter`, `Esc` | `Esc`, `Ctrl+S` |
+| Close and notify the agent | `⌘⇧Enter`, or the button in the agent bar | `F`, or a click on it |
 | Reduce or expand the sidebar | `⌘S` | `s` |
 | Theme | `⌘,` (settings) | `t` |
 | Refresh | `⌘R` | `Ctrl+R` |
@@ -162,17 +163,19 @@ From then on, when an agent finishes its changes:
 
 1. It opens the repository in AfterSight and waits. A bar says so, with a summary of what it did.
 2. You review. Mark each file as reviewed and, to request changes, comment on lines, on a file
-   or on the whole change. Until the review is complete you can still edit or delete comments.
-3. Once every file is reviewed, AfterSight closes by itself and the agent gets all your
-   comments, with the code they are on. It makes the changes and asks again: the files you
+   or on the whole change. Until you end the review you can still edit or delete comments.
+3. Press *Close and notify agent* when you are done, whether or not you reviewed every file: the
+   agent gets all your comments, with the code they are on. It makes the changes and asks again: the files you
    commented on and the ones it touched are back in *to review*.
-4. When everything is reviewed and there are no comments, the agent suggests committing.
+4. When you press it with everything reviewed and no comments, the agent suggests committing.
+
+Closing the window (or quitting the terminal) with an agent waiting does the same.
 
 Agents cannot mark files as reviewed: only you can. To make sure an agent always asks, add
 something like this to your `AGENTS.md` or `CLAUDE.md`:
 
 > After changing files, call AfterSight's `request_review` and then `wait_for_review` until
-> the review is complete. Do not suggest a commit before that.
+> the user ends the review. Do not suggest a commit before that.
 
 ### In the terminal
 

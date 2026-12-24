@@ -169,7 +169,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   `Window::shared`), never otherwise. Before it exists, the values kept by older versions
   (`app.ron`, `tui.json`) are used.
 - Shortcuts: `⌘R` refresh, `⌘O` open, `⌘P` filter, `⌘,` settings, `n/p` (or `Ctrl+N/P`) file, `j/k` (or
-  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
+  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `⌘⇧Enter` close and notify the agent, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
   `Ctrl+N/P` is the real Control key on every platform.
 
 ### Settings (⌘, or the gear button)
@@ -217,23 +217,28 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
 
 ### Coding agents
 - Flow: the agent asks for a review (`request_review`, or `aftersight wait`) and waits; the
-  user reviews every file, leaving comments on the way. At 100% the agent gets the comments, all
-  together, and starts another round; without comments, it is told to suggest a commit.
+  user reviews, leaving comments on the way, and **ends the review with "Close and notify
+  agent"** whenever they want. The agent gets the comments, all together, and starts another
+  round; without comments (every file reviewed), it is told to suggest a commit.
   **Agents have no way to mark files as reviewed**: never add one.
 - **State is in files** in `<git dir>/aftersight/` (listed at the top of `handoff.rs`), so the
   agent's side works with or without the app. It reads the marks but never writes them. The
   fingerprints use the standard library's `DefaultHasher`: the app and the command line must be
   the same binary (they are), or builds with the same Rust version.
-- "Approved" = every file in the All scope reviewed, no drafts, no undelivered comments.
-- **There is no button to send comments**: they are drafts until every file is reviewed, and then
-  the window hands them over (`App::hand_over_comments`, after each read of the repository). Only
-  with an agent waiting, so without one they can still be edited, and not while a comment is
-  being written. Their files go back to pending. Comments are removed only after the reply
-  has been written, so an agent that dies does not lose them.
-- **Closing before the end hands them over too** (`App::leave`: a window closed, ⌘Q, quitting
-  the terminal; not a restart for an update). The comment being written is kept and goes with
-  them; the agent is told which files were not reviewed. Without an agent waiting they stay
-  drafts.
+- **Only the user ends a review** (`App::end_review`: the button in the agent bar, `⌘⇧Enter`; `F`
+  or a click in the terminal); reviewing the last file does nothing by itself. It needs a comment
+  or every file reviewed (`can_end_review`), and closes the window at once: the result is in
+  files, so it does not wait for the agent, nor need one waiting (the next one gets it).
+- "Approved" = the review was ended with every file in the All scope reviewed and no comments:
+  `approved.json` keeps every file's fingerprint and only counts for exactly those changes. A new
+  comment or unmarking a file removes it; delivering it does not, so asking again gives the same.
+- Until then comments are drafts that can be edited. When they are sent, their files go back to
+  pending. They are removed only after the reply has been written, so an agent that dies does
+  not lose them.
+- **Closing any other way ends the review too, with an agent waiting** (`App::leave`: a window
+  closed, ⌘Q, quitting the terminal; not a restart for an update). The comment being written is
+  kept and goes with the rest; the agent is told which files were not reviewed. Without an agent
+  waiting, comments stay drafts.
 - **Comments** are on lines, on a file or on the whole change (empty path), one per place
   (`Comment::same_place`). Line comments are made in the diff's gutter (`LineComments` in
   `diff_view.rs`): the `+` of a line, or a drag over the numbers, on one side of the diff;
@@ -241,12 +246,10 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   the agent and used to move them when the file changes (`Lines::follow`, only with the All
   scope's diff: its numbers are the ones the agent sees). A comment whose code is gone has no
   mark in the diff, only its entry in the bar's list; it must stay reachable, because
-  drafts hold back the approval. A comment on the whole change sends no file back to pending.
-- **The window closes by itself** (the last one quits the app) once the agent has been told how
-  the review ended, approved or with comments, which writes `finished.json`; it does not wait for
-  the commit. Never while a comment is being written. A new request, or opening the repository
-  again, drops the file. The app does it, not the agent, so it cannot be forgotten. The repository
-  is polled in `App::tick`, called from `Shell::logic`, because the window may be hidden by then.
+  it is sent with the rest. A comment on the whole change sends no file back to pending.
+- `App::finished` tells the frontend to close (`Shell::close_finished`; the last window quits the
+  app). The repository is polled in `App::tick`, called from `Shell::logic`, because the window
+  may be hidden.
 - A request not renewed for 60 s is from an agent that is gone; the bar disappears.
 - **The socket is only for "show this repository"**: next to eframe's storage, `app.sock`
   (`app-debug.sock` in debug builds, so `cargo run` and the installed app do not mix), or
@@ -337,8 +340,8 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
 - The comment being written is `App::comment` plus the terminal's own `editor::TextBox` (word
   wrap, cursor, paste); any way of closing it keeps it as a draft, quitting too. It takes every
   key but `Esc` / `Ctrl+S` / `Ctrl+C`, which close it.
-- When `App::finished` is set (the agent knows how it ended) the terminal quits by itself, like
-  the window closes.
+- When `App::finished` is set (the user ended the review) the terminal quits, like the window
+  closes.
 - **Where agents' reviews go** (`review_in.rs`): the window (default) or the terminal. The
   choice is the file `review-in` next to eframe's storage, not a key in `app.ron` (the app
   rewrites that file whole, and the agent's side runs without the app). Set from the settings

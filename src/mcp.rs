@@ -24,7 +24,8 @@ const MAX_WAIT: u64 = 3600;
 
 const INSTRUCTIONS: &str = "AfterSight is the app where the user reviews uncommitted changes. After changing files in \
 a git repository, and before suggesting a commit, call request_review and then wait_for_review, again and again while \
-it says the review is pending. The user's comments, if any, come all together when the review is complete: address \
+it says the review is pending. The user ends the review when they want, maybe before \
+going through every file, and their comments, if any, come all together then: address \
 them and call request_review again, which opens the app again. If there are none, suggest committing and pushing. \
 If the user says they want to review in the terminal (or in the app's window), pass open: \"terminal\" (or \"window\") \
 to request_review from then on; `aftersight review-in terminal` makes it their default for every agent.";
@@ -49,8 +50,8 @@ fn tools() -> Value {
         },
         {
             "name": "wait_for_review",
-            "description": "Wait until the user has reviewed every changed file, and get their comments if they left \
-                            any. Returns earlier, saying the review is pending, if it takes long: call it again then.",
+            "description": "Wait until the user ends the review, and get their comments if they left any, or their \
+                            approval. Returns earlier, saying the review is pending, if it takes long: call it again then.",
             "inputSchema": { "type": "object", "properties": {
                 "path": path,
                 "timeout_seconds": { "type": "integer", "minimum": 0, "maximum": MAX_WAIT, "description": format!(
@@ -187,7 +188,7 @@ fn call(
             Ok(text)
         }),
         "review_status" => Review::of(&path).and_then(|r| r.status()).map(|s| match s.outcome() {
-            Outcome::ChangesRequested => "The review is complete, with comments: call wait_for_review to get them.".to_owned(),
+            Outcome::ChangesRequested => "The user ended the review, with comments: call wait_for_review to get them.".to_owned(),
             _ => s.message(),
         }),
         name => {
@@ -225,6 +226,10 @@ fn request_review(
         // Nothing to look at: do not open a window only to close it.
         review.delivered(&status);
         return Ok(status.message());
+    }
+    if status.outcome() == Outcome::ChangesRequested {
+        // They ended a review while no agent was waiting: that comes first.
+        return Ok("The user already has comments on these changes: call wait_for_review to get them.".into());
     }
     review.request(Some(summary))?;
     let opened = match place {
@@ -323,11 +328,14 @@ mod tests {
         window.set_draft(Comment { path: "a.txt".into(), text: "Use c".into(), lines: None }).unwrap();
         window.send().unwrap();
         assert!(c.call("review_status", path.clone()).contains("call wait_for_review"), "status does not consume them");
+        assert!(c.call("request_review", path.clone()).contains("already has comments"), "nor does asking again");
         assert!(c.call("wait_for_review", wait.clone()).contains("Use c"));
 
         repo.write("a.txt", "c\n");
         let snapshot = git::snapshot(&repo.root()).unwrap();
         Reviews::load(Some(git_dir)).set(&snapshot.files[0], true);
+        assert!(c.call("wait_for_review", wait.clone()).contains("has not ended the review"));
+        window.approve(&snapshot.files).unwrap();
         assert!(c.call("wait_for_review", wait).contains("Suggest committing"));
     }
 

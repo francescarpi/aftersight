@@ -19,7 +19,7 @@ Usage:
   aftersight review-in [window|terminal]
                                Where agents' review requests go: the app's window
                                (default) or the terminal, where you run aftersight tui
-  aftersight wait [PATH]       Open it and wait until every change is reviewed
+  aftersight wait [PATH]       Open it and wait until the reviewer ends the review
       -m, --message TEXT       What was done, shown to the reviewer
       --timeout SECONDS        Give up after this long
       --no-open                Do not open the app, only wait
@@ -34,8 +34,8 @@ Usage:
 PATH is the repository or any folder in it; for wait and status, the current folder by
 default. To open a folder called like a command, write ./wait.
 
-Exit codes of wait and status: 0 all reviewed (or no changes), 1 error, 2 the reviewer
-left comments, 3 still to review.
+Exit codes of wait and status: 0 approved (or no changes), 1 error, 2 the reviewer left
+comments, 3 the review has not ended.
 ";
 
 #[derive(Debug, PartialEq, Eq)]

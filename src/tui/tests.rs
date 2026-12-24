@@ -301,12 +301,17 @@ fn commenting_on_a_file_and_on_lines() {
 }
 
 #[test]
-fn hands_the_comments_over_and_closes_when_the_agent_knows() {
+fn ending_the_review_gives_the_comments_and_closes() {
     let mut h = Harness::open(repo());
     let review = Review::of(h._repo.path()).unwrap();
     review.request(Some("Did things")).unwrap();
     h.tui.app.refresh();
     h.settle("the request", |app| app.handoff.request.is_some());
+
+    // Nothing to tell yet.
+    assert!(h.screen().contains("F close and notify agent"), "{}", h.screen());
+    h.press(KeyCode::Char('F'));
+    assert!(!h.tui.quit);
 
     h.show("a.txt");
     h.press(KeyCode::Char('c'));
@@ -315,16 +320,24 @@ fn hands_the_comments_over_and_closes_when_the_agent_knows() {
     for _ in 0..3 {
         h.press(KeyCode::Char(' '));
     }
-    h.settle("the hand-over", |app| app.handoff.drafts.is_empty());
+    h.tui.app.refresh();
+    h.settle("the marks", |app| app.all_reviewed());
+    assert!(!h.tui.quit, "reviewing everything does not close it");
+    assert_eq!(h.tui.app.handoff.drafts.len(), 1);
+
+    // A click on it does the same as the key.
+    let at = h.tui.end_area;
+    h.tui.mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: at.x + 1,
+        row: at.y,
+        modifiers: KeyModifiers::NONE,
+    });
+    h.frame();
+    assert!(h.tui.quit);
     let status = review.wait(None, || false, |_| {}).unwrap();
     assert_eq!(status.outcome(), Outcome::ChangesRequested);
     assert_eq!(status.feedback[0].text, "redo");
-    assert!(!h.tui.quit, "the agent does not have it yet");
-    review.delivered(&status);
-    h.tui.app.refresh();
-    h.settle("the end", |app| app.finished);
-    h.frame();
-    assert!(h.tui.quit);
 }
 
 #[test]

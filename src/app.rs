@@ -120,7 +120,7 @@ pub struct App {
     pub open_elsewhere: Vec<PathBuf>,
     /// Repositories opened in this window since the last frame (for the recent list).
     pub opened: Vec<PathBuf>,
-    /// The agent that asked for the review knows how it ended: the window can close.
+    /// The user ended the review, and the agent has it or finds it when it asks: the window closes.
     pub finished: bool,
     /// Wakes up the frontend when a background thread has something for it.
     wake: Waker,
@@ -185,6 +185,7 @@ impl App {
         self.cache.clear();
         self.scroll_memory.clear();
         self.status_in_flight = false;
+        self.finished = false;
         match git::repo_root(path) {
             Ok(root) => {
                 let git_dir = git::git_dir(&root).ok();
@@ -266,10 +267,6 @@ impl App {
                                 self.snapshot = Some(snap);
                             }
                             self.error = None;
-                            self.hand_over_comments();
-                            // Never close on a comment being written.
-                            self.finished =
-                                self.handoff.finished && self.comment.is_none() && self.handoff.drafts.is_empty();
                         }
                         Err(e) => self.error = Some(e),
                     }
@@ -371,9 +368,8 @@ impl App {
             None
         };
         self.reviews.set(&file, reviewed);
-        if self.all_reviewed() {
-            // The review is over: see about the agent now, not at the next refresh.
-            self.refresh();
+        if !reviewed && let Err(e) = self.handoff.reopen() {
+            self.error = Some(e);
         }
         if let Some(next) = next {
             self.select(next);
@@ -447,40 +443,53 @@ impl App {
         }
     }
 
-    /// Once every file is reviewed, the agent waiting gets the comments. With none waiting they
-    /// stay as drafts, which can still be changed, until one asks. Their files go back to
-    /// pending: they count as reviewed again once the user has seen what the agent did.
-    fn hand_over_comments(&mut self) {
-        let over = self.all_reviewed() && self.comment.is_none() && self.handoff.request.is_some();
-        if over && !self.handoff.drafts.is_empty() {
-            self.send_comments();
-        }
+    /// There is something to tell the agent: comments, or that every file is reviewed.
+    pub fn can_end_review(&self) -> bool {
+        !self.handoff.drafts.is_empty() || (self.all_reviewed() && self.handoff.undelivered == 0)
     }
 
-    /// The user closes the window (or quits the terminal) before the review is complete: an
-    /// agent waiting gets the comments so far now, instead of waiting for a review that is not
-    /// coming. The comment being written is kept, and goes with them.
+    /// "Close and notify agent": the agent gets the comments, whether or not every file is
+    /// reviewed, or the approval if there are none, and the window closes. It does not need the
+    /// agent to be waiting right now: otherwise it finds the result when it asks again.
+    pub fn end_review(&mut self) {
+        if self.finished || !self.can_end_review() {
+            return;
+        }
+        let told = if self.handoff.drafts.is_empty() {
+            self.handoff.approve(self.snapshot.as_ref().map_or(&[], |s| &s.files))
+        } else {
+            self.send_comments()
+        };
+        match told {
+            Ok(()) => self.finished = true,
+            Err(e) => self.error = Some(e),
+        }
+        (self.wake)();
+    }
+
+    /// The user closes the window or quits the terminal some other way: with an agent waiting it
+    /// is the same as ending the review, so it is not left waiting for one that is not coming.
+    /// The comment being written is kept, and goes with the rest.
     pub fn leave(&mut self) {
         if let Some(editor) = self.comment.take() {
             self.save_comment(editor.comment);
         }
         self.handoff.poll();
-        if self.handoff.request.is_some() && !self.handoff.drafts.is_empty() {
-            self.send_comments();
+        if self.handoff.request.is_some() {
+            self.end_review();
         }
     }
 
-    /// Give the drafts to the agent waiting.
-    fn send_comments(&mut self) {
+    /// Give the drafts to the agent. Their files go back to pending: they count as reviewed
+    /// again once the user has seen what the agent did.
+    fn send_comments(&mut self) -> Result<(), String> {
         let files = self.snapshot.iter().flat_map(|s| &s.files);
         for f in files.filter(|f| self.handoff.drafts.iter().any(|c| c.path == f.path)) {
             if self.reviews.is_reviewed(f) {
                 self.reviews.set(f, false);
             }
         }
-        if let Err(e) = self.handoff.send() {
-            self.error = Some(e);
-        }
+        self.handoff.send()
     }
 
     pub fn selected_file(&self) -> Option<&FileEntry> {
@@ -707,6 +716,9 @@ impl App {
             if self.settings_open || self.comment.is_some() {
                 return; // the open panel takes the keyboard
             }
+            if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Enter) {
+                actions.push("end-review");
+            }
             if typing {
                 if i.consume_key(Modifiers::NONE, Key::Escape) {
                     actions.push("unfocus");
@@ -771,6 +783,7 @@ impl App {
                         self.toggle_reviewed(&path);
                     }
                 }
+                "end-review" => self.end_review(),
                 "comment" => self.comment_file(),
                 "comment-all" => self.edit_comment(Comment::default()),
                 "more-above" => self.expand_around(self.row_in_focus(), false, theme::row_h()),

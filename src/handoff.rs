@@ -6,11 +6,12 @@
 //! - `reviewed`: the marks (see `review.rs`); written by the window.
 //! - `request.json`: an agent is waiting, and what it says it did. Rewritten while it waits,
 //!   so an old one means the agent is gone.
-//! - `drafts.json`: the reviewer's comments until every file is reviewed (or the window closes); only the window uses
-//!   it, except that an agent is never told "approved" while there are some.
-//! - `feedback.json`: the comments of a complete review, for the agent waiting; its side removes
-//!   them once delivered.
-//! - `finished.json`: an agent was told how the review ended, so the window closes.
+//! - `drafts.json`: the reviewer's comments until they end the review; only the window uses it,
+//!   except that an agent is never told "approved" while there are some.
+//! - `feedback.json`: the comments of a review that ended, for the agent waiting; its side
+//!   removes them once delivered.
+//! - `approved.json`: the reviewer ended the review with every file reviewed and no comments:
+//!   the fingerprint of each file, so it only counts for exactly those changes.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -18,7 +19,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::diff::FileDiff;
-use crate::git;
+use crate::git::{self, FileEntry};
 use crate::review::{self, Reviews};
 
 /// How often the agent's side looks at the repository.
@@ -152,6 +153,11 @@ fn remove(file: &Path) -> Result<(), String> {
     }
 }
 
+/// What an approval is for: the exact content of each file.
+fn fingerprints(files: &[FileEntry]) -> Value {
+    files.iter().map(|f| (f.path.clone(), Value::from(format!("{:016x}", f.fingerprint)))).collect()
+}
+
 // ---------- the window's side ----------
 
 /// What a window knows about the agent, and the comments being written for it.
@@ -164,18 +170,12 @@ pub struct Handoff {
     pub drafts: Vec<Comment>,
     /// Comments sent that no agent has picked up yet.
     pub undelivered: usize,
-    /// An agent was told how the review ended: approved, or with comments.
-    pub finished: bool,
 }
 
 impl Handoff {
     pub fn load(git_dir: Option<PathBuf>) -> Self {
         let dir = git_dir.map(|d| d.join(review::DIR));
         let drafts = dir.as_ref().map(|d| read_comments(&d.join("drafts.json"))).unwrap_or_default();
-        // It is for the window that was open then, not for one opened later.
-        if let Some(d) = &dir {
-            let _ = remove(&d.join("finished.json"));
-        }
         let mut h = Handoff { dir, drafts, ..Default::default() };
         h.poll();
         h
@@ -191,7 +191,6 @@ impl Handoff {
             .and_then(|_| read_json(&file))
             .map(|v| v["summary"].as_str().unwrap_or_default().to_owned());
         self.undelivered = read_comments(&dir.join("feedback.json")).len();
-        self.finished = dir.join("finished.json").exists();
     }
 
     /// The draft on the same place as `comment`.
@@ -202,6 +201,7 @@ impl Handoff {
     /// Keep `comment` as a draft, instead of the one on the same place if there is one; with
     /// an empty text, just remove that one.
     pub fn set_draft(&mut self, mut comment: Comment) -> Result<(), String> {
+        self.reopen()?;
         comment.text = comment.text.trim().to_owned();
         match self.drafts.iter().position(|c| c.same_place(&comment)) {
             Some(i) if comment.text.is_empty() => drop(self.drafts.remove(i)),
@@ -231,10 +231,21 @@ impl Handoff {
         let file = dir.join("feedback.json");
         let mut all = read_comments(&file);
         all.extend(self.drafts.iter().cloned());
+        self.reopen()?;
         write_comments(&file, &all)?;
         self.undelivered = all.len();
         self.drafts.clear();
         self.save_drafts()
+    }
+
+    /// Tell the agent that `files`, every changed one, are reviewed and there is nothing to say.
+    pub fn approve(&self, files: &[FileEntry]) -> Result<(), String> {
+        self.dir.as_ref().map_or(Ok(()), |d| write_json(&d.join("approved.json"), &fingerprints(files)))
+    }
+
+    /// The user went on reviewing: an earlier approval no longer counts.
+    pub fn reopen(&self) -> Result<(), String> {
+        self.dir.as_ref().map_or(Ok(()), |d| remove(&d.join("approved.json")))
     }
 }
 
@@ -247,10 +258,12 @@ pub struct Status {
     pub files: Vec<String>,
     /// The ones still to review.
     pub pending: Vec<String>,
-    /// Comments of a complete review, not delivered yet.
+    /// Comments of a review that ended, not delivered yet.
     pub feedback: Vec<Comment>,
-    /// Comments so far in a review that is not complete.
+    /// Comments so far in a review that has not ended.
     pub drafts: usize,
+    /// The user ended the review approving exactly these changes.
+    pub approved: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,7 +280,7 @@ impl Status {
             Outcome::ChangesRequested
         } else if self.files.is_empty() {
             Outcome::NothingToReview
-        } else if self.pending.is_empty() && self.drafts == 0 {
+        } else if self.approved && self.pending.is_empty() && self.drafts == 0 {
             Outcome::Approved
         } else {
             Outcome::Pending
@@ -313,7 +326,7 @@ impl Status {
                     ("The user reviewed the changes in AfterSight and has comments", String::new())
                 } else {
                     (
-                        "The user closed AfterSight before reviewing every file, and has comments",
+                        "The user ended the review before going through every file, and has comments",
                         format!("Not reviewed yet:\n{}\n", list(&unseen)),
                     )
                 };
@@ -328,8 +341,11 @@ impl Status {
                 if !self.pending.is_empty() {
                     text += &format!(" Still to review:\n{}", list(&self.pending));
                 }
+                if self.pending.is_empty() {
+                    text += " The user has not ended the review yet: they do it with \"Close and notify agent\".";
+                }
                 if self.drafts > 0 {
-                    text += "\nThe user is leaving comments: you get them when the review is complete.";
+                    text += "\nThe user is leaving comments: you get them when they end the review.";
                 }
                 text.trim_end().to_owned()
             }
@@ -376,6 +392,7 @@ impl Review {
             pending: paths(true),
             feedback: read_comments(&self.file("feedback.json")),
             drafts: read_comments(&self.file("drafts.json")).len(),
+            approved: read_json(&self.file("approved.json")).is_some_and(|v| v == fingerprints(&snapshot.files)),
         })
     }
 
@@ -386,7 +403,6 @@ impl Review {
             Some(s) => s.to_owned(),
             None => read_json(&file).and_then(|v| v["summary"].as_str().map(str::to_owned)).unwrap_or_default(),
         };
-        let _ = remove(&self.file("finished.json"));
         write_json(&file, &json!({ "summary": summary }))
     }
 
@@ -395,15 +411,12 @@ impl Review {
         let _ = remove(&self.file("request.json"));
     }
 
-    /// `status` reached the agent. If the review is over, the window is told; if it had
-    /// comments, they are not delivered again (any sent in the meantime stay for next time).
+    /// `status` reached the agent: its comments are not delivered again (any sent in the
+    /// meantime stay for next time).
     pub fn delivered(&self, status: &Status) {
         let file = self.file("feedback.json");
         let now = read_comments(&file);
         let _ = write_comments(&file, now.get(status.feedback.len()..).unwrap_or_default());
-        if matches!(status.outcome(), Outcome::Approved | Outcome::ChangesRequested) {
-            let _ = write_json(&self.file("finished.json"), &json!({}));
-        }
     }
 
     /// Wait until there is something to tell the agent, `timeout` passes or `cancelled`
@@ -476,6 +489,11 @@ mod tests {
         }
     }
 
+    /// What ending the review does when there are no comments.
+    fn approve(review: &Review) {
+        window(review).approve(&git::snapshot(&review.root).unwrap().files).unwrap();
+    }
+
     fn window(review: &Review) -> Handoff {
         Handoff::load(Some(review.git_dir.clone()))
     }
@@ -491,12 +509,24 @@ mod tests {
         mark(&review, &["a.txt"]);
         assert_eq!(review.status().unwrap().pending, ["b.txt"]);
         mark(&review, &["b.txt"]);
+        let status = review.status().unwrap();
+        assert_eq!(status.outcome(), Outcome::Pending, "the user has not ended the review");
+        assert!(status.message().contains("has not ended the review"));
+        approve(&review);
         assert_eq!(review.status().unwrap().outcome(), Outcome::Approved);
 
-        // Any later edit needs a new review; so does a new file.
+        // Any later edit needs a new review, and to end it again; so does a new file.
         repo.write("a.txt", "a3\n");
         assert_eq!(review.status().unwrap().pending, ["a.txt"]);
         mark(&review, &["a.txt"]);
+        assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
+        approve(&review);
+        assert_eq!(review.status().unwrap().outcome(), Outcome::Approved);
+        // A comment afterwards takes the approval back, even if it is deleted.
+        let mut w = window(&review);
+        w.set_draft(on_file("a.txt", "wait")).unwrap();
+        w.set_draft(on_file("a.txt", "")).unwrap();
+        assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
         repo.write("c.txt", "c\n");
         assert_eq!(review.status().unwrap().pending, ["c.txt"]);
 
@@ -510,7 +540,7 @@ mod tests {
         let mut w = window(&review);
         w.set_draft(on_file("a.txt", " rename this ")).unwrap();
         mark(&review, &["a.txt", "b.txt"]);
-        // Everything is reviewed, but the window has not handed over the comment yet.
+        // Everything is reviewed, but the user has not ended the review.
         assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
         assert_eq!(window(&review).drafts, [on_file("a.txt", "rename this")], "drafts survive a restart");
 
@@ -525,11 +555,10 @@ mod tests {
         review.delivered(&status);
         let next = review.status().unwrap();
         assert_eq!(next.feedback, [on_file("b.txt", "and this")]);
-        assert!(!std::mem::take(&mut w.finished));
         review.delivered(&next);
         w.poll();
         assert_eq!(w.undelivered, 0);
-        assert!(w.finished, "the window knows it can close");
+        assert_eq!(review.status().unwrap().outcome(), Outcome::Pending, "comments are no approval");
     }
 
     #[test]
@@ -556,11 +585,15 @@ mod tests {
         let status = review
             .wait(None, || false, |s| {
                 seen.borrow_mut().push(s.reviewed());
-                mark(&review, if s.reviewed() == 0 { &["a.txt"] } else { &["b.txt"] });
+                match s.reviewed() {
+                    0 => mark(&review, &["a.txt"]),
+                    1 => mark(&review, &["b.txt"]),
+                    _ => approve(&review),
+                }
             })
             .unwrap();
         assert_eq!(status.outcome(), Outcome::Approved);
-        assert_eq!(*seen.borrow(), [0, 1]);
+        assert_eq!(*seen.borrow(), [0, 1, 2]);
         w.poll();
         assert_eq!(w.request, None);
     }

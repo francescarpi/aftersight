@@ -340,53 +340,74 @@ fn commenting_and_approving_for_an_agent() {
     assert!(h.app.comment.is_none());
     assert_eq!(h.app.handoff.drafts[0].text, "not ninetyr");
 
-    // The agent gets nothing until the last file is reviewed.
-    let (last, rest) = h.paths().split_last().map(|(l, r)| (l.clone(), r.to_vec())).unwrap();
-    for path in rest {
+    // Reviewing every file ends nothing by itself.
+    for path in h.paths() {
         h.app.toggle_reviewed(&path);
     }
     h.refreshed();
     let status = review.status().unwrap();
     assert_eq!((status.outcome(), status.drafts), (Outcome::Pending, 1));
+    assert!(!h.app.finished);
 
-    // Then it gets the comment, whose file goes back to pending, and the window closes.
-    h.app.toggle_reviewed(&last);
-    h.settle("the hand-over", |app| app.handoff.drafts.is_empty());
+    // Ending the review does: the agent gets the comment, whose file goes back to pending.
+    h.press_with(egui::Key::Enter, egui::Modifiers::COMMAND | egui::Modifiers::SHIFT);
+    assert!(h.app.finished, "the window closes, without waiting for the agent");
+    h.app.leave();
     let status = review.wait(None, || false, |_| {}).unwrap();
     assert_eq!(status.outcome(), Outcome::ChangesRequested);
     assert_eq!(status.pending, ["two.txt"]);
-    assert!(!h.app.finished, "the agent does not have it yet");
     review.delivered(&status);
-    h.app.refresh();
-    h.settle("the end", |app| app.finished);
 
-    // The next round, with nothing to say.
+    // The next round, in a new window, with nothing to say.
+    let root = h._repo.root();
+    h.app.open(&root);
     review.request(None).unwrap();
     h.refreshed();
     assert!(!h.app.finished);
+    h.app.end_review();
+    assert!(!h.app.finished, "a file is still to review, and there are no comments");
     h.app.toggle_reviewed("two.txt");
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
+    h.app.end_review();
+    assert!(h.app.finished);
     assert_eq!(review.status().unwrap().outcome(), Outcome::Approved);
 }
 
 #[test]
-fn comments_wait_for_an_agent_and_for_the_one_being_written() {
+fn ending_the_review_with_only_a_general_comment() {
+    // With nothing reviewed, and with everything.
+    for all in [false, true] {
+        let mut h = Harness::open(sample_repo());
+        let review = Review::of(h._repo.path()).unwrap();
+        review.request(None).unwrap();
+        h.refreshed();
+        if all {
+            for path in h.paths() {
+                h.app.toggle_reviewed(&path);
+            }
+        }
+        h.app.save_comment(Comment { text: "add tests".into(), ..Default::default() });
+        h.app.end_review();
+        assert!(h.app.finished);
+        let status = review.wait(None, || false, |_| {}).unwrap();
+        assert_eq!(status.outcome(), Outcome::ChangesRequested);
+        assert_eq!(status.message().contains("Not reviewed yet"), !all);
+        review.delivered(&status);
+        // The window closes once the agent has the comment: that is no approval.
+        h.app.leave();
+        assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
+    }
+}
+
+#[test]
+fn a_review_ended_with_no_agent_waiting_is_kept_for_the_next() {
     let mut h = Harness::open(sample_repo());
     let review = Review::of(h._repo.path()).unwrap();
-    h.app.save_comment(Comment { text: "add tests".into(), ..Default::default() });
-    for path in h.paths() {
-        h.app.toggle_reviewed(&path);
-    }
-    h.refreshed();
-    assert_eq!(h.app.handoff.drafts.len(), 1, "no agent: it can still be edited");
-
-    h.app.edit_comment(Comment { path: "one.txt".into(), ..Default::default() });
-    review.request(None).unwrap();
-    h.refreshed();
-    assert_eq!(h.app.handoff.drafts.len(), 1, "one is being written");
-
-    h.app.comment = None;
-    h.refreshed();
-    assert_eq!(review.status().unwrap().outcome(), Outcome::ChangesRequested);
+    h.app.save_comment(Comment { path: "one.txt".into(), text: "shorter".into(), ..Default::default() });
+    h.app.end_review();
+    assert!(h.app.finished);
+    let status = review.wait(None, || false, |_| {}).unwrap();
+    assert_eq!(status.feedback[0].text, "shorter");
 }
 
 #[test]
@@ -409,7 +430,7 @@ fn closing_before_the_end_gives_the_comments_to_the_agent() {
     let status = review.wait(None, || false, |_| {}).unwrap();
     assert_eq!(status.outcome(), Outcome::ChangesRequested);
     let message = status.message();
-    assert!(message.contains("before reviewing every file"), "{message}");
+    assert!(message.contains("before going through every file"), "{message}");
     assert!(message.contains("## The whole change\nwhy?"), "{message}");
     for path in h.paths() {
         assert!(message.contains(&format!("- {path}\n")), "{path} is not reviewed yet: {message}");
@@ -444,34 +465,28 @@ fn reducing_the_sidebar() {
 }
 
 #[test]
-fn closes_once_the_agent_knows_everything_is_reviewed() {
+fn closing_with_everything_reviewed_approves() {
     let mut h = Harness::open(sample_repo());
     let review = Review::of(h._repo.path()).unwrap();
-    review.request(None).unwrap();
     for path in h.paths() {
         h.app.toggle_reviewed(&path);
     }
-    h.app.refresh();
-    h.settle("the request", |app| app.handoff.request.is_some());
-    assert!(!h.app.finished, "the agent does not know yet");
+    h.app.leave();
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Pending, "no agent asked");
 
-    let status = review.wait(None, || false, |_| {}).unwrap();
-    assert_eq!(status.outcome(), Outcome::Approved);
-    review.delivered(&status);
-    h.app.comment = Some(crate::ui::handoff::CommentEditor::new(Comment::default()));
-    h.app.refresh();
-    h.settle("the approval", |app| app.handoff.finished);
-    assert!(!h.app.finished, "a comment is being written");
-    h.app.comment = None;
-    h.app.refresh();
-    h.settle("the end", |app| app.finished);
+    review.request(None).unwrap();
+    h.app.leave();
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Approved);
 
-    // Opened again by the user: it stays.
-    h.app.finished = false;
+    // Opened again by the user: it stays, and going on with the review takes the approval back.
     let root = h._repo.root();
     h.app.open(&root);
     h.settle("the repository again", |app| app.snapshot.is_some());
     assert!(!h.app.finished);
+    let path = h.paths()[0].clone();
+    h.app.toggle_reviewed(&path);
+    h.app.toggle_reviewed(&path);
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Pending);
 }
 
 #[test]

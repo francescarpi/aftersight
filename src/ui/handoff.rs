@@ -28,7 +28,9 @@ impl CommentEditor {
 }
 
 /// When the agent gets the comments.
-pub const GETS_THEM: &str = "gets your comments when every file is reviewed, or when you close";
+pub const GETS_THEM: &str = "gets your comments when you close and notify it";
+/// What ending the review needs.
+const CANNOT_END: &str = "Review every file or leave a comment first";
 
 pub fn comments(n: usize) -> String {
     format!("{n} {}", if n == 1 { "comment" } else { "comments" })
@@ -37,12 +39,11 @@ pub fn comments(n: usize) -> String {
 /// Title and detail of the bar, if there is anything to say.
 pub fn bar_text(app: &App) -> Option<(String, String)> {
     let h = &app.handoff;
-    let all_reviewed = app.all_reviewed();
     if let Some(summary) = &h.request {
-        let title = if h.undelivered > 0 || (all_reviewed && !h.drafts.is_empty()) {
-            "Review complete, giving your comments to the agent…"
-        } else if all_reviewed {
-            "All reviewed, letting the agent know…"
+        let title = if h.undelivered > 0 {
+            "Giving your comments to the agent…"
+        } else if app.all_reviewed() {
+            "Every file is reviewed: close to let the agent know"
         } else {
             "An agent is waiting for your review"
         };
@@ -66,7 +67,16 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 // Leave room to read who is waiting.
-                let narrow = ui.available_width() < 700.0;
+                let narrow = ui.available_width() < 900.0;
+                let label = if narrow { "Close and notify" } else { "Close and notify agent" };
+                let end = ui
+                    .add_enabled_ui(app.can_end_review(), |ui| widgets::button(ui, None, label, None, true))
+                    .inner
+                    .on_hover_text(format!("End the review: the agent gets your comments, or your approval ({SHORTCUT_MOD}Shift+↵)"))
+                    .on_disabled_hover_text(CANNOT_END);
+                if end.clicked() {
+                    app.end_review();
+                }
                 if !app.handoff.drafts.is_empty() {
                     let label = comments(app.handoff.drafts.len());
                     let show = widgets::button(ui, None, &label, None, false)

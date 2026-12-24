@@ -59,6 +59,8 @@ pub struct Tui {
     /// Where the last frame drew the file list and the diff (for the mouse).
     list_area: Rect,
     diff_area: Rect,
+    /// Where the last frame drew "close and notify agent", to click it.
+    end_area: Rect,
     /// First row of the file list on screen, and the file of each row drawn (for clicks).
     list_offset: usize,
     list_rows: Vec<ListRow>,
@@ -112,6 +114,7 @@ impl Tui {
             app,
             list_area: Rect::default(),
             diff_area: Rect::default(),
+            end_area: Rect::default(),
             list_offset: 0,
             list_rows: Vec::new(),
             cursor: 0,
@@ -228,6 +231,7 @@ impl Tui {
                 None => self.app.comment_file(),
             },
             KeyCode::Char('C') => self.app.edit_comment(Comment::default()),
+            KeyCode::Char('F') => self.app.end_review(),
             KeyCode::Char('L') if !self.app.handoff.drafts.is_empty() => self.list = Some(0),
             KeyCode::Char('1') => self.app.set_scope(Scope::All),
             KeyCode::Char('2') => self.app.set_scope(Scope::Staged),
@@ -453,6 +457,9 @@ impl Tui {
             return;
         }
         let at = Position::new(m.column, m.row);
+        if m.kind == MouseEventKind::Down(MouseButton::Left) && self.end_area.contains(at) {
+            return self.app.end_review();
+        }
         // The edge of the whole sidebar: dragging it resizes the sidebar.
         match m.kind {
             MouseEventKind::Down(MouseButton::Left) if self.app.sidebar_open && self.separator.contains(at) => {
@@ -582,7 +589,7 @@ impl Tui {
             _ => {}
         }
         draw::frame(self, frame);
-        // The agent knows how the review ended: like the window, the terminal closes.
+        // The user ended the review: like the window, the terminal closes.
         if self.app.finished {
             self.quit = true;
         }
@@ -705,7 +712,7 @@ pub fn run(path: &Path) -> Result<(), String> {
         }
     })();
 
-    // Never lose a comment being written; an agent waiting gets the comments so far, unless
+    // Never lose a comment being written; an agent waiting gets the review as it is, unless
     // this is a restart for an update.
     tui.close_editor();
     if !tui.restart {
@@ -714,7 +721,7 @@ pub fn run(path: &Path) -> Result<(), String> {
     let _ = execute!(io::stdout(), DisableMouseCapture, DisableBracketedPaste);
     ratatui::restore();
     if tui.app.finished {
-        println!("The agent knows how the review ended.");
+        println!("Review ended: the agent gets the result.");
     }
     result.map_err(|e| e.to_string())?;
     if tui.restart {

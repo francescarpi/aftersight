@@ -8,6 +8,11 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+- *Close and notify agent*, a button in the agent's bar (`⌘⇧Enter`; `F` or a click in the
+  terminal), ends the review whenever you want: the agent gets your comments, even if you have
+  not reviewed every file, or your approval if everything is reviewed and there are none.
+  AfterSight no longer closes by itself when you review the last file.
+
 ## 0.10.0 - 2026-12-23
 
 - `Space` marks a file as reviewed, instead of `r`, in the window and in `aftersight tui`. In

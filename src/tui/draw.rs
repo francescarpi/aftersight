@@ -60,6 +60,7 @@ pub fn frame(tui: &mut Tui, f: &mut Frame) {
     if let Some((text, key)) = notice {
         update_bar(f, update, text, key);
     }
+    tui.end_area = Rect::default();
     if let Some((title, detail)) = bar {
         agent_bar(tui, f, agent, title, detail);
     }
@@ -112,7 +113,7 @@ fn update_bar(f: &mut Frame, area: Rect, text: String, key: Option<&str>) {
     left_and_right(f, area, left, right);
 }
 
-fn agent_bar(tui: &Tui, f: &mut Frame, area: Rect, title: String, detail: String) {
+fn agent_bar(tui: &mut Tui, f: &mut Frame, area: Rect, title: String, detail: String) {
     let p = pal();
     f.render_widget(Block::new().style(Style::new().bg(c(p.accent.gamma_multiply(0.18)))), area);
     let left = Line::from(vec![
@@ -128,6 +129,16 @@ fn agent_bar(tui: &Tui, f: &mut Frame, area: Rect, title: String, detail: String
             Span::styled(format!(" {} ", crate::ui::handoff::comments(n)), fg(p.muted)),
         ]);
     }
+    // Like a button; faint while there is nothing to tell the agent.
+    let end = " F close and notify agent ";
+    let style = if tui.app.can_end_review() {
+        Style::new().bg(c(p.accent)).fg(c(p.on_accent)).add_modifier(Modifier::BOLD)
+    } else {
+        fg(p.faint)
+    };
+    right.extend([Span::raw(" "), Span::styled(end, style)]);
+    let width = (end.width() as u16).min(area.width);
+    tui.end_area = Rect { x: area.right() - width, width, ..area };
     left_and_right(f, area, left, Line::from(right));
 }
 
@@ -927,6 +938,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         ("C", "comment on the whole change"),
         ("L", "list the comments, to open one again"),
         ("Esc", "close a comment: it is kept (an empty one is removed)"),
+        ("F", "close and notify the agent: it gets the comments, or your approval"),
     ]),
     ("Other", &[
         ("t", "theme"),
