@@ -41,8 +41,17 @@ impl ViewMode {
     }
 }
 
+/// How the two versions of a picture are compared.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageMode {
+    SideBySide,
+    Slider,
+}
+
 /// Parsed diffs kept in memory; beyond this many the cache is emptied.
 const CACHE_LIMIT: usize = 200;
+/// The same for the pictures in them, in bytes.
+const CACHE_IMAGES: usize = 256 * 1024 * 1024;
 /// How many files before/after the selection are loaded in advance.
 const PREFETCH_AROUND: usize = 2;
 
@@ -71,6 +80,11 @@ pub struct App {
     pub snapshot: Option<Snapshot>,
     pub scope: Scope,
     pub view: ViewMode,
+    pub image_mode: ImageMode,
+    /// Where the slider between two pictures is, from 0 to 1.
+    pub image_split: f32,
+    /// The pictures drawn last (the window only).
+    pub textures: Option<ui::image_view::Textures>,
     /// The whole sidebar, or only the narrow strip with the progress.
     pub sidebar_open: bool,
     pub filter: String,
@@ -139,6 +153,9 @@ impl App {
             snapshot: None,
             scope: Scope::All,
             view,
+            image_mode: ImageMode::SideBySide,
+            image_split: 0.5,
+            textures: None,
             sidebar_open,
             filter: String::new(),
             selected: None,
@@ -282,7 +299,10 @@ impl App {
                     let current = self.current_key().as_ref() == Some(&key);
                     match result {
                         Ok(loaded) => {
-                            if self.cache.len() >= CACHE_LIMIT {
+                            let memory = |l: &Arc<LoadedDiff>| l.images.as_ref().map_or(0, |i| i.memory());
+                            let images = memory(&loaded);
+                            let full = images > 0 && self.cache.values().map(memory).sum::<usize>() + images > CACHE_IMAGES;
+                            if full || self.cache.len() >= CACHE_LIMIT {
                                 self.cache.clear();
                             }
                             self.follow_lines(&loaded);
@@ -597,6 +617,11 @@ impl App {
         }
     }
 
+    /// The file on screen is a picture with a before and an after.
+    pub fn comparing_images(&self) -> bool {
+        self.loaded.as_ref().and_then(|l| l.images.as_ref()).is_some_and(|i| i.both())
+    }
+
     /// Rebuild `layout` if the diff, the view or the expanded folds changed.
     pub fn update_layout(&mut self) {
         let split = self.view == ViewMode::Split;
@@ -788,6 +813,12 @@ impl App {
                 "comment-all" => self.edit_comment(Comment::default()),
                 "more-above" => self.expand_around(self.row_in_focus(), false, theme::row_h()),
                 "more-below" => self.expand_around(self.row_in_focus(), true, theme::row_h()),
+                "toggle-view" if self.comparing_images() => {
+                    self.image_mode = match self.image_mode {
+                        ImageMode::SideBySide => ImageMode::Slider,
+                        ImageMode::Slider => ImageMode::SideBySide,
+                    }
+                }
                 "toggle-view" => {
                     self.view = match self.view {
                         ViewMode::Unified => ViewMode::Split,

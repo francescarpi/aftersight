@@ -2,6 +2,7 @@
 
 pub mod diff_view;
 pub mod handoff;
+pub mod image_view;
 pub mod settings;
 pub mod sidebar;
 mod update;
@@ -11,7 +12,7 @@ use eframe::egui::{
     vec2,
 };
 
-use crate::app::{App, Shared, ViewMode};
+use crate::app::{App, Shared, ImageMode, ViewMode};
 use crate::icons::Icon;
 use crate::theme::{self, *};
 use crate::widgets::{self, SHORTCUT_MOD};
@@ -107,11 +108,14 @@ fn top_bar(app: &mut App, ui: &mut Ui) {
                         if widgets::button(ui, Some(Icon::Refresh), "Refresh", Some(&shortcut), false).clicked() {
                             app.refresh();
                         }
-                        widgets::segmented(
-                            ui,
-                            &mut app.view,
-                            &[(ViewMode::Unified, "Unified"), (ViewMode::Split, "Side by side")],
-                        );
+                        // `v` too. Pictures have their own two views.
+                        if app.comparing_images() {
+                            let modes = [(ImageMode::SideBySide, "Side by side"), (ImageMode::Slider, "Slider")];
+                            widgets::segmented(ui, &mut app.image_mode, &modes);
+                        } else {
+                            let modes = [(ViewMode::Unified, "Unified"), (ViewMode::Split, "Side by side")];
+                            widgets::segmented(ui, &mut app.view, &modes);
+                        }
                     }
                 });
             });

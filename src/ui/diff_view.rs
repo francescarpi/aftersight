@@ -118,6 +118,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(loaded) = app.loaded.clone() else {
         return loading(app, ui);
     };
+    if let Some(images) = &loaded.images {
+        return super::image_view::show(app, ui, &loaded, images);
+    }
+    app.textures = None;
     if loaded.diff.binary {
         return empty_state(ui, Icon::Copy, "Binary file", "Its contents cannot be shown.");
     }

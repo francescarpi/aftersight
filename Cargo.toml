@@ -7,6 +7,7 @@ license = "MIT"
 [dependencies]
 eframe = { version = "0.38.0", features = ["persistence"] }
 fontdb = "0.24.0"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 pollster = "1.0.3"
 ratatui = { version = "0.30", default-features = false, features = ["crossterm", "layout-cache"] }
 rfd = "0.18.0"

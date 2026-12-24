@@ -5,11 +5,12 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Pos2, RawInput, Rect, vec2};
 
-use crate::app::{App, Shared, ViewMode};
+use crate::app::{App, ImageMode, Shared, ViewMode};
 use crate::diff::{Expand, Row};
 use crate::fonts::Fonts;
 use crate::git::Scope;
 use crate::handoff::{Comment, Outcome, Review};
+use crate::images;
 use crate::settings::Settings;
 use crate::testutil::{TempRepo, numbered, numbered_with};
 use crate::theme;
@@ -539,4 +540,51 @@ fn commenting_on_lines() {
         h.press_with(egui::Key::C, egui::Modifiers::SHIFT);
         assert_eq!(h.app.comment.take().unwrap().comment, Comment::default());
     }
+}
+
+#[test]
+fn comparing_pictures() {
+    let (red, blue) = ([255, 0, 0, 255], [0, 0, 255, 128]);
+    let repo = TempRepo::new();
+    repo.write("a.png", images::png(300, 200, red));
+    repo.write("gone.png", images::png(16, 16, red));
+    repo.write("text.txt", "one\n");
+    repo.commit_all("init");
+    repo.write("a.png", images::png(400, 100, blue));
+    repo.write("broken.png", b"\0nothing");
+    repo.write("new.png", images::png(3000, 10, blue));
+    repo.write("text.txt", "two\n");
+    repo.remove("gone.png");
+    let mut h = Harness::open(repo);
+
+    h.show("a.png");
+    assert!(h.app.comparing_images());
+    assert_eq!(h.app.loaded.as_ref().unwrap().language, "PNG");
+    // `v` switches between the views of pictures, not those of text.
+    h.press(egui::Key::V);
+    assert_eq!((h.app.image_mode, h.app.view), (ImageMode::Slider, ViewMode::Unified));
+    h.frame();
+    h.drag(Pos2::new(800.0, 300.0), Pos2::new(700.0, 300.0));
+    let left = h.app.image_split;
+    assert!(left > 0.0 && left < 0.5, "{left}");
+    h.drag(Pos2::new(700.0, 300.0), Pos2::new(1290.0, 300.0));
+    assert_eq!(h.app.image_split, 1.0, "it stops at the edge");
+
+    // With one version there is nothing to compare, and `v` is for text again.
+    for path in ["gone.png", "new.png", "broken.png", "text.txt"] {
+        h.show(path);
+        assert!(!h.app.comparing_images(), "{path}");
+        assert_eq!(h.app.textures.is_some(), ["gone.png", "new.png"].contains(&path), "{path}");
+    }
+    h.press(egui::Key::V);
+    assert_eq!(h.app.view, ViewMode::Split);
+
+    // The picture on screen changes: the new one is shown.
+    h.show("a.png");
+    h._repo.write("a.png", images::png(50, 60, red));
+    h.app.refresh();
+    h.settle("the new picture", |app| {
+        let images = app.loaded.as_ref().and_then(|l| l.images.as_ref());
+        images.and_then(|i| i.shown().last()).is_some_and(|p| p.width == 50)
+    });
 }

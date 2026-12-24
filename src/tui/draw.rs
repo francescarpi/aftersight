@@ -17,6 +17,7 @@ use crate::app::ViewMode;
 use crate::diff::{self, LineKind, Row};
 use crate::git::{FileEntry, Scope};
 use crate::handoff::Lines;
+use crate::images::Images;
 use crate::theme::{self, pal};
 use crate::update::{self, State};
 
@@ -433,6 +434,46 @@ fn filter_line(tui: &Tui, width: usize) -> Line<'static> {
     Line::from(spans).style(Style::new().bg(c(if tui.filtering { p.selected } else { p.bg })))
 }
 
+/// Before and after, side by side at the same scale, in half blocks: two pixels per character.
+fn pictures(f: &mut Frame, area: Rect, images: &Images) {
+    let p = pal();
+    let sides: Vec<_> = [("Before", &images.old, p.del), ("After", &images.new, p.add)]
+        .into_iter()
+        .filter_map(|(name, side, color)| Some((name, side.as_ref()?, color)))
+        .collect();
+    let columns = Layout::horizontal(vec![Constraint::Fill(1); sides.len()]).spacing(1).split(area);
+    let Some(room) = columns.first().map(|r| (r.width.saturating_sub(2), r.height.saturating_sub(2))) else { return };
+    if room.0 == 0 || room.1 == 0 {
+        return;
+    }
+    let (w, h) = images.shown().fold((1, 1), |(w, h), i| (i.width.max(w), i.height.max(h)));
+    let scale = (f32::from(room.0) / w as f32).min(f32::from(room.1) * 2.0 / h as f32).min(1.0);
+    for ((name, side, color), column) in sides.into_iter().zip(columns.iter()) {
+        let detail = match side {
+            Ok(picture) => picture.describe(),
+            Err(e) => format!("cannot be shown: {e}"),
+        };
+        let caption = [Span::styled(format!(" {name} "), fg(color).add_modifier(Modifier::BOLD)), Span::styled(detail, fg(p.muted))];
+        f.render_widget(Paragraph::new(Line::from(caption.to_vec())), Rect { height: 1, ..*column });
+        let Ok(picture) = side else { continue };
+        let cells = |size: u32| ((size as f32 * scale).round() as usize).max(1);
+        let (w, h) = (cells(picture.width), cells(picture.height));
+        let lines: Vec<Line> = (0..h)
+            .step_by(2)
+            .map(|y| {
+                let cell = |x| {
+                    let top = fg(picture.sample((x, w), (y, h)));
+                    // An odd last row is half a character high.
+                    let style = if y + 1 < h { top.bg(c(picture.sample((x, w), (y + 1, h)))) } else { top };
+                    Span::styled("▀", style)
+                };
+                (0..w).map(cell).collect::<Vec<_>>().into()
+            })
+            .collect();
+        f.render_widget(Paragraph::new(lines), Rect { x: column.x + 1, y: column.y + 2, width: room.0, height: room.1 });
+    }
+}
+
 fn diff_pane(tui: &mut Tui, f: &mut Frame, area: Rect) {
     let p = pal();
     let [head, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(area);
@@ -471,7 +512,11 @@ fn diff_pane(tui: &mut Tui, f: &mut Frame, area: Rect) {
     if app.reviews.is_reviewed(&file) {
         right.push(Span::styled("✓ Reviewed  ", fg(p.add).add_modifier(Modifier::BOLD)));
     }
-    let view = if app.view == ViewMode::Split { "Side by side " } else { "Unified " };
+    let view = match app.view {
+        _ if app.loaded.as_ref().is_some_and(|l| l.images.is_some()) => "",
+        ViewMode::Split => "Side by side ",
+        ViewMode::Unified => "Unified ",
+    };
     right.push(Span::styled(view, fg(p.muted)));
     f.render_widget(Paragraph::new(Line::from(right)).alignment(Alignment::Right), head);
 
@@ -482,6 +527,9 @@ fn diff_pane(tui: &mut Tui, f: &mut Frame, area: Rect) {
         return;
     };
     let d = &loaded.diff;
+    if let Some(images) = &loaded.images {
+        return pictures(f, body, images);
+    }
     if d.binary {
         f.render_widget(message("Binary file: no diff to show"), centered);
         return;

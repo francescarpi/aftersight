@@ -360,6 +360,28 @@ pub fn new_side(root: &Path, path: &str, scope: Scope) -> Result<String, String>
     }
 }
 
+/// The contents of a file before and after the change `scope` shows; `None` where it does not
+/// exist.
+pub fn sides(root: &Path, file: &FileEntry, scope: Scope) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let blob = |spec: String| {
+        let out = git(root, &["cat-file", "blob", &spec]).ok()?;
+        out.status.success().then_some(out.stdout)
+    };
+    let index = || blob(format!(":0:{}", file.path));
+    let old = match scope {
+        _ if file.is_untracked() => None,
+        Scope::Unstaged => index(),
+        Scope::All | Scope::Staged => {
+            blob(format!("{}:{}", base(root), file.orig_path.as_ref().unwrap_or(&file.path)))
+        }
+    };
+    let new = match scope {
+        Scope::Staged => index(),
+        Scope::All | Scope::Unstaged => std::fs::read(root.join(&file.path)).ok(),
+    };
+    (old, new)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

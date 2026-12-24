@@ -62,6 +62,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
 | `src/git.rs` | Calls to the `git` CLI: status, numstat, branch, last commit, diff of one file. |
 | `src/review.rs` | "Reviewed" marks: fingerprints, invalidation and persistence. Has tests. |
 | `src/diff.rs` | Unified diff parser → hunks, lines, changed words and rows for the unified / side-by-side views. Has tests. |
+| `src/images.rs` | Both versions of a changed picture, decoded (`image` crate) on the diff thread. Has tests. |
 | `src/highlight.rs` | Syntax highlighting with syntect and our own theme; language detection. Has tests. |
 | `src/theme.rs` | Themes (one `Palette` each, with syntax colors), font sizes and egui style. |
 | `src/settings.rs` | User settings (theme, fonts, sizes) and their persistence. |
@@ -69,7 +70,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
 | `src/update.rs` | Updates of the installed app: look for a release, download, check, replace, restart. Has tests. |
 | `src/testutil.rs`, `src/app_tests.rs` | Tests only: temp git repositories, and headless tests of a whole window. |
 | `src/widgets.rs`, `src/icons.rs` | Buttons, segmented control, status badges, +/− bars, hand-drawn icons. |
-| `src/ui/` | Views: `mod.rs` (top and status bars), `sidebar.rs`, `diff_view.rs`, `handoff.rs` (agent bar, comment panel), `update.rs` (update notice), `settings.rs` (⌘, panel). |
+| `src/ui/` | Views: `mod.rs` (top and status bars), `sidebar.rs`, `diff_view.rs`, `image_view.rs` (pictures before and after), `handoff.rs` (agent bar, comment panel), `update.rs` (update notice), `settings.rs` (⌘, panel). |
 | `design/` | Visual reference (`ui-proposal-v1.png`, `logo-proposal-v1.png`, `settings-proposal-v1.png` and their HTML sources), the app icon source `icon.svg` and the source of the explainer video, `explainer.py`. |
 | `docs/screenshot.png` | README screenshot: a demo repo, taken with `screencapture -o -l <window id>` at 1440×900 pt, running with `HOME` pointed at a scratch folder (path shows as `~/…`, own settings). |
 | `docs/screenshot-tui.png` | README screenshot of `aftersight tui` on the same demo: Rex's `rex capture --format=html` of the screen, framed with Fira Code and rendered at 2× by headless Chrome. |
@@ -315,6 +316,21 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   one horizontal scroll: the content is widened by what the longest line overflows a half,
   each row is painted over the visible part and only the code is shifted (the gutters stay
   put).
+
+### Images
+- When git calls a file binary and its name is of an image, `Images::load` reads both versions
+  (`git::sides`: the blobs of the scope, the working tree) and decodes them into
+  `LoadedDiff::images`. A version that cannot be decoded says why; if neither can, the file is a
+  "Binary file" as before. SVG is text to git: it shows its diff, not the picture.
+- Kept at 2048 px per side at most (the texture size every graphics card takes) and 256 MB in the
+  diff cache. The first frame of an animation. Files over 64 MB are not decoded.
+- Both versions are always drawn at the same scale, so a change of size shows; only tiny ones are
+  enlarged. Behind transparent ones, a gray board made from the theme's background and text.
+- `App::image_mode` (side by side or slider) takes the place of the diff view in the top bar and
+  in `v` while two versions are on screen (`App::comparing_images`); it is not saved.
+- Comments go on the file (`c`): there are no lines.
+- The terminal draws them side by side in half blocks (`pictures` in `tui/draw.rs`), which works in
+  any terminal with 24-bit color, instead of a graphics protocol only some have.
 
 ### Terminal version (`aftersight tui`)
 - **ratatui + crossterm** (ratatui's `crossterm` feature only). Same binary as the app.

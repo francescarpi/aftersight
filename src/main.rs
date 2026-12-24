@@ -9,6 +9,7 @@ mod git;
 mod handoff;
 mod highlight;
 mod icons;
+mod images;
 mod ipc;
 #[cfg(target_os = "macos")]
 mod macos;

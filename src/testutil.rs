@@ -42,7 +42,7 @@ impl TempRepo {
         String::from_utf8_lossy(&out.stdout).into_owned()
     }
 
-    pub fn write(&self, path: &str, content: &str) {
+    pub fn write(&self, path: &str, content: impl AsRef<[u8]>) {
         let full = self.path().join(path);
         if let Some(parent) = full.parent() {
             std::fs::create_dir_all(parent).expect("create dirs");

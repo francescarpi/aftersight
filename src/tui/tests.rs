@@ -687,3 +687,24 @@ fn dragging_the_separator_resizes_the_sidebar() {
     mouse(&mut h, MouseEventKind::Drag(MouseButton::Left), x);
     assert_eq!(h.tui.list_area.width, 40);
 }
+
+#[test]
+fn pictures_are_drawn_before_and_after() {
+    let repo = TempRepo::new();
+    repo.write("a.png", crate::images::png(20, 10, [255, 0, 0, 255]));
+    repo.commit_all("init");
+    repo.write("a.png", crate::images::png(10, 20, [0, 0, 255, 255]));
+    let mut h = Harness::open(repo);
+    h.show("a.png");
+    let screen = h.screen();
+    assert!(screen.contains("Before 20 × 10 px") && screen.contains("After 10 × 20 px"), "{screen}");
+    let area = h.tui.diff_area;
+    let buf = h.term.backend().buffer();
+    let count = |color| {
+        let cells = (area.top()..area.bottom()).flat_map(|y| (area.left()..area.right()).map(move |x| (x, y)));
+        cells.filter(|&at| buf[at].symbol() == "▀" && buf[at].fg == color).count()
+    };
+    // Two rows of pixels per character.
+    assert_eq!(count(ratatui::style::Color::Rgb(255, 0, 0)), 20 * 5);
+    assert_eq!(count(ratatui::style::Color::Rgb(0, 0, 255)), 10 * 10);
+}

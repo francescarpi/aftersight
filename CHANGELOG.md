@@ -12,6 +12,9 @@ turns that section into the next version and its release notes.
   terminal), ends the review whenever you want: the agent gets your comments, even if you have
   not reviewed every file, or your approval if everything is reviewed and there are none.
   AfterSight no longer closes by itself when you review the last file.
+- Changed images (PNG, JPEG, GIF, WebP, BMP and ICO) are shown, before and after, with their
+  size: side by side or one over the other with a slider (`v`). The terminal draws them side by
+  side with colored blocks.
 
 ## 0.10.0 - 2026-12-23
 

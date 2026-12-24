@@ -15,6 +15,7 @@ use std::thread;
 use crate::diff::{self, FileDiff};
 use crate::git::{self, FileEntry, Scope, Snapshot};
 use crate::highlight::Highlighter;
+use crate::images::Images;
 
 /// Identifies a diff: which file, seen through which scope.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -29,6 +30,8 @@ pub struct LoadedDiff {
     /// Hash of the raw `git diff` output, to detect changes cheaply.
     pub raw_hash: u64,
     pub diff: FileDiff,
+    /// Both versions, when the file is a picture.
+    pub images: Option<Images>,
     pub language: String,
     /// `theme::style_gen()` when it was highlighted.
     pub style: u64,
@@ -157,8 +160,11 @@ fn diff_loop(rx: Receiver<DiffJob>, tx: Sender<Event>, wake: Waker) {
                     let style = crate::theme::style_gen();
                     let mut parsed = diff::parse(&raw);
                     highlighter.highlight(&mut parsed, &key.path);
+                    let images = if parsed.binary { Images::load(&job.root, &job.file, job.scope) } else { None };
+                    let format = images.as_ref().and_then(|i| i.shown().last()).map(|p| p.format.to_owned());
                     let loaded = Arc::new(LoadedDiff {
-                        language: highlighter.language(&key.path, &parsed),
+                        language: format.unwrap_or_else(|| highlighter.language(&key.path, &parsed)),
+                        images,
                         key: key.clone(),
                         raw_hash,
                         diff: parsed,
@@ -184,6 +190,7 @@ fn diff_loop(rx: Receiver<DiffJob>, tx: Sender<Event>, wake: Waker) {
                 key: key.clone(),
                 raw_hash: loaded.raw_hash,
                 diff,
+                images: None,
                 language: loaded.language.clone(),
                 style: loaded.style,
             };

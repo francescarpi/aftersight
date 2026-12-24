@@ -37,6 +37,8 @@ what you see is exactly what `git diff` shows.
 - **Three scopes**: *All* (working tree vs `HEAD`), *Staged* and *Unstaged* (untracked files
   included, shown as fully added).
 - **Unified and side-by-side views**, with the changed words highlighted inside each line.
+- **Images before and after**, side by side or with a slider (PNG, JPEG, GIF, WebP, BMP, ICO); in
+  the terminal, side by side in colored blocks.
 - **Expandable context**: show 20 more unchanged lines above or below a hunk, like on GitHub.
 - **Syntax highlighting** for about 200 languages (bat's syntax set), detected by extension,
   file name or shebang.
@@ -120,6 +122,7 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Scroll sideways | `h` / `l`, `←` / `→` | `h` / `l`, `←` / `→` |
 | Scope: All, Staged, Unstaged | sidebar tabs | `1` / `2` / `3`, `Tab` |
 | Toggle unified / side-by-side view | `v` | `v` |
+| Images: side by side or slider | `v` | — |
 | Show more unchanged lines above / below the hunk | `Shift+K` / `Shift+J` (the hunk under the mouse, or in the middle) | `Shift+K` / `Shift+J` (the cursor's hunk) |
 | Show more unchanged lines / all of them | arrows on the hunk header | `e` / `E` on a hunk header |
 | Filter files | `⌘P` (`Esc` leaves it) | `/` (`Enter` done, `Esc` clears it) |
