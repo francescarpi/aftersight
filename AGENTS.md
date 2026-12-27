@@ -170,7 +170,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   `Window::shared`), never otherwise. Before it exists, the values kept by older versions
   (`app.ron`, `tui.json`) are used.
 - Shortcuts: `⌘R` refresh, `⌘O` open, `⌘P` filter, `⌘,` settings, `n/p` (or `Ctrl+N/P`) file, `j/k` (or
-  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `⌘⇧Enter` close and notify the agent, `v` toggle view, `Esc` leaves the filter. On Windows/Linux `⌘` is `Ctrl`;
+  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `⌘⇧Enter` close and notify the agent, `v` toggle view, `Esc` leaves the filter or closes what is open, and otherwise closes the window. On Windows/Linux `⌘` is `Ctrl`;
   `Ctrl+N/P` is the real Control key on every platform.
 
 ### Settings (⌘, or the gear button)
@@ -248,6 +248,11 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   scope's diff: its numbers are the ones the agent sees). A comment whose code is gone has no
   mark in the diff, only its entry in the bar's list; it must stay reachable, because
   it is sent with the rest. A comment on the whole change sends no file back to pending.
+- **`Esc` with nothing open closes** (`App::close`; in the terminal, `Tui::key`): with comments it is
+  `end_review`, even with no agent waiting; without them it closes like any other way. In the
+  window it does nothing else while something has the focus, a popup is open or a mouse button is
+  down, nor when the key repeats. egui drops the focus on `Esc` before `handle_keys` runs, hence
+  `App::had_focus`.
 - `App::finished` tells the frontend to close (`Shell::close_finished`; the last window quits the
   app). The repository is polled in `App::tick`, called from `Shell::logic`, because the window
   may be hidden.

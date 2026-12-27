@@ -197,6 +197,9 @@ impl Tui {
                 self.app.filter.clear();
                 self.app.filter_changed();
             }
+            // With comments, the same as `F`; without them, just quit.
+            KeyCode::Esc if !self.app.handoff.drafts.is_empty() => self.app.end_review(),
+            KeyCode::Esc => self.quit = true,
             KeyCode::Char('/') => {
                 // The filter is in the whole sidebar.
                 if !self.app.sidebar_open {

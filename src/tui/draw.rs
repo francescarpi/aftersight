@@ -844,7 +844,7 @@ fn status_bar(tui: &Tui, f: &mut Frame, area: Rect) {
                     key("c", "comment"),
                     key("t", "theme"),
                     key("?", "help"),
-                    key("q", "quit"),
+                    key("Esc", "close"),
                 ]
             };
             Line::from(keys.concat())
@@ -994,6 +994,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
         ("U", "update AfterSight, when a new version is out"),
         ("Ctrl+R", "read the repository again"),
         ("?", "this help"),
+        ("Esc", "close: with comments, the agent gets them (like F)"),
         ("q, Ctrl+C", "quit"),
     ]),
 ];

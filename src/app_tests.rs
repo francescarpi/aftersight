@@ -97,6 +97,8 @@ impl Harness {
             repeat: false,
             modifiers,
         });
+        // Released too: egui takes a second press without it for the key repeating.
+        input.events.push(egui::Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers });
         let (app, shared) = (&mut self.app, &mut self.shared);
         self.ctx.run_ui(input, |ui| app.frame(ui, shared)).drop_without_applying_deltas();
     }
@@ -436,6 +438,63 @@ fn closing_before_the_end_gives_the_comments_to_the_agent() {
     for path in h.paths() {
         assert!(message.contains(&format!("- {path}\n")), "{path} is not reviewed yet: {message}");
     }
+}
+
+#[test]
+fn esc_closes_and_gives_the_comments() {
+    use egui::{Key, Modifiers};
+    let mut h = Harness::open(sample_repo());
+    let review = Review::of(h._repo.path()).unwrap();
+
+    // What is open goes first: the filter, the settings, a comment, the list of comments.
+    h.press_with(Key::P, Modifiers::COMMAND);
+    h.frame();
+    assert!(h.ctx.egui_wants_keyboard_input());
+    h.press(Key::Escape);
+    assert!(!h.app.finished && !h.ctx.egui_wants_keyboard_input(), "it leaves the filter");
+    h.app.settings_open = true;
+    h.frame();
+    h.press(Key::Escape);
+    assert!(!h.app.finished && !h.app.settings_open);
+    h.app.edit_comment(Comment { text: "why?".into(), ..Default::default() });
+    h.frame();
+    h.frame();
+    h.press(Key::Escape);
+    assert!(!h.app.finished && h.app.comment.is_none());
+    h.frame();
+    let popup = egui::Id::unique("a list");
+    egui::Popup::open_id(&h.ctx, popup);
+    h.press(Key::Escape);
+    assert!(!h.app.finished);
+    egui::Popup::close_id(&h.ctx, popup);
+
+    // Held down after closing something, it does nothing more.
+    let down = egui::Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+    h.app.settings_open = true;
+    h.frame();
+    h.events(vec![down.clone()]);
+    assert!(!h.app.settings_open);
+    h.events(vec![down]);
+    assert!(!h.app.finished);
+    let up = egui::Event::Key { key: Key::Escape, physical_key: None, pressed: false, repeat: false, modifiers: Modifiers::NONE };
+    h.events(vec![up]);
+
+    // With a comment it ends the review, with no agent waiting too.
+    h.press(Key::Escape);
+    assert!(h.app.finished);
+    let status = review.wait(None, || false, |_| {}).unwrap();
+    assert_eq!(status.feedback[0].text, "why?");
+}
+
+#[test]
+fn esc_without_comments_just_closes() {
+    let mut h = Harness::open(sample_repo());
+    let review = Review::of(h._repo.path()).unwrap();
+    review.request(None).unwrap();
+    h.refreshed();
+    h.press(egui::Key::Escape);
+    assert!(h.app.finished);
+    assert_eq!(review.status().unwrap().outcome(), Outcome::Pending, "files are still to review");
 }
 
 #[test]

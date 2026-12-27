@@ -234,6 +234,32 @@ fn quits_on_q_and_ctrl_c() {
 }
 
 #[test]
+fn esc_closes_and_gives_the_comments() {
+    let mut h = Harness::open(repo());
+    let review = Review::of(h._repo.path()).unwrap();
+    // What is open goes first.
+    h.press(KeyCode::Char('?'));
+    h.press(KeyCode::Esc);
+    h.press(KeyCode::Char('V'));
+    h.press(KeyCode::Esc);
+    assert!(!h.tui.quit);
+
+    // Without comments it just quits.
+    h.press(KeyCode::Esc);
+    assert!(h.tui.quit && !h.tui.app.finished);
+    h.tui.quit = false;
+
+    h.press(KeyCode::Char('C'));
+    h.typing("redo");
+    h.press(KeyCode::Esc);
+    assert!(!h.tui.quit, "it closes the comment");
+    h.press(KeyCode::Esc);
+    assert!(h.tui.quit && h.tui.app.finished);
+    let status = review.wait(None, || false, |_| {}).unwrap();
+    assert_eq!(status.feedback[0].text, "redo");
+}
+
+#[test]
 fn the_agent_bar_says_who_is_waiting() {
     let mut h = Harness::open(repo());
     assert!(!h.screen().contains("waiting"));

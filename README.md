@@ -137,6 +137,7 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Theme | `⌘,` (settings) | `t` |
 | Refresh | `⌘R` | `Ctrl+R` |
 | Open a repository | `⌘O` | — |
+| Close; with comments, notify the agent too | `Esc` | `Esc` |
 | Close the window / quit | `⌘W` | `q`, `Ctrl+C` |
 | Settings | `⌘,` | — |
 | Update, when a new version is out | the update notice | `U`, then `U` again |
@@ -172,7 +173,9 @@ From then on, when an agent finishes its changes:
    commented on and the ones it touched are back in *to review*.
 4. When you press it with everything reviewed and no comments, the agent suggests committing.
 
-Closing the window (or quitting the terminal) with an agent waiting does the same.
+`Esc` closes AfterSight too: with comments it is the same as that button, and without them it just
+closes. Closing the window (or quitting the terminal) any other way with an agent waiting also
+gives it your comments.
 
 Agents cannot mark files as reviewed: only you can. To make sure an agent always asks, add
 something like this to your `AGENTS.md` or `CLAUDE.md`:

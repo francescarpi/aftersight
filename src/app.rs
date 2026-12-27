@@ -113,6 +113,9 @@ pub struct App {
     /// Horizontal scroll offset to apply on the next frame (`h` / `l`).
     pub pending_hscroll: Option<f32>,
     pub focus_filter: bool,
+    /// Something had the keyboard at the end of the last frame: egui takes it away on `Esc`
+    /// before the keys are handled.
+    had_focus: bool,
 
     worker: Worker,
     cache: HashMap<DiffKey, Arc<LoadedDiff>>,
@@ -174,6 +177,7 @@ impl App {
             pending_scroll: None,
             pending_hscroll: None,
             focus_filter: false,
+            had_focus: false,
             worker: Worker::spawn(wake.clone()),
             cache: HashMap::new(),
             scroll_memory: HashMap::new(),
@@ -500,6 +504,17 @@ impl App {
         }
     }
 
+    /// `Esc` with nothing open: with comments, the same as "Close and notify agent"; without
+    /// them, the window just closes, like any other way of closing it.
+    fn close(&mut self) {
+        if !self.handoff.drafts.is_empty() {
+            return self.end_review();
+        }
+        self.leave();
+        self.finished = true;
+        (self.wake)();
+    }
+
     /// Give the drafts to the agent. Their files go back to pending: they count as reviewed
     /// again once the user has seen what the agent did.
     fn send_comments(&mut self) -> Result<(), String> {
@@ -720,6 +735,8 @@ impl App {
     fn handle_keys(&mut self, ctx: &egui::Context) {
         use egui::{Key, Modifiers};
         let typing = ctx.egui_wants_keyboard_input();
+        // `Esc` first leaves whatever has the keyboard, the mouse or a list open.
+        let busy = typing || self.had_focus || egui::Popup::is_any_open(ctx);
         let mut actions = Vec::new();
         ctx.input_mut(|i| {
             if i.consume_key(Modifiers::COMMAND, Key::R) {
@@ -749,6 +766,13 @@ impl App {
                     actions.push("unfocus");
                 }
                 return;
+            }
+            // Not when it repeats: holding it to close a panel must not close the window too.
+            let esc = i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key: Key::Escape, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none())
+            });
+            if esc && !busy && !i.pointer.any_down() {
+                actions.push("close");
             }
             if i.consume_key(Modifiers::CTRL, Key::N) {
                 actions.push("next-file");
@@ -809,6 +833,7 @@ impl App {
                     }
                 }
                 "end-review" => self.end_review(),
+                "close" => self.close(),
                 "comment" => self.comment_file(),
                 "comment-all" => self.edit_comment(Comment::default()),
                 "more-above" => self.expand_around(self.row_in_focus(), false, theme::row_h()),
@@ -861,5 +886,6 @@ impl App {
         self.handle_keys(ui.ctx());
         self.update_layout();
         ui::show(self, shared, ui);
+        self.had_focus = ui.ctx().egui_wants_keyboard_input();
     }
 }
