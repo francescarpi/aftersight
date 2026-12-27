@@ -8,6 +8,8 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-27
+
 - `Esc` closes AfterSight, in the window and in the terminal. If there are comments, it is the
   same as *Close and notify agent*; if there are none, it just closes. With something open (a
   comment, a list, the settings, the filter), `Esc` still closes that first.
