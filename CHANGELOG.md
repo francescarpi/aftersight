@@ -8,6 +8,8 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+## 0.13.0 - 2027-01-01
+
 - Mark every file as reviewed at once: `Shift+A`, in the window and in the terminal, or the check
   box beside *TO REVIEW*. Only the files in the list: the ones of the tab you are on that match
   the filter.
