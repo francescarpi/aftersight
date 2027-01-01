@@ -400,6 +400,16 @@ impl App {
         }
     }
 
+    /// Mark every file in the list as reviewed: the ones of the scope that the filter leaves, so
+    /// none that is out of sight. The selection stays.
+    pub fn mark_all_reviewed(&mut self) {
+        let pending: Vec<FileEntry> =
+            self.visible_files().into_iter().filter(|f| !self.reviews.is_reviewed(f)).cloned().collect();
+        if !pending.is_empty() {
+            self.reviews.mark_all(&pending);
+        }
+    }
+
     /// Every changed file (in any scope) is reviewed.
     pub fn all_reviewed(&self) -> bool {
         self.snapshot.as_ref().is_some_and(|s| !s.files.is_empty() && s.files.iter().all(|f| self.reviews.is_reviewed(f)))
@@ -784,6 +794,9 @@ impl App {
             if i.consume_key(Modifiers::SHIFT, Key::C) {
                 actions.push("comment-all");
             }
+            if i.consume_key(Modifiers::SHIFT, Key::A) {
+                actions.push("all-reviewed");
+            }
             if i.consume_key(Modifiers::SHIFT, Key::K) {
                 actions.push("more-above");
             }
@@ -832,6 +845,7 @@ impl App {
                         self.toggle_reviewed(&path);
                     }
                 }
+                "all-reviewed" => self.mark_all_reviewed(),
                 "end-review" => self.end_review(),
                 "close" => self.close(),
                 "comment" => self.comment_file(),

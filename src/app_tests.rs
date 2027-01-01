@@ -441,6 +441,36 @@ fn closing_before_the_end_gives_the_comments_to_the_agent() {
 }
 
 #[test]
+fn marking_every_file_as_reviewed() {
+    let mut h = Harness::open(sample_repo());
+    // Only the files the filter leaves.
+    h.app.filter = "two".into();
+    h.app.filter_changed();
+    h.press_with(egui::Key::A, egui::Modifiers::SHIFT);
+    assert_eq!(h.app.review_progress(), (1, 4));
+    h.app.filter.clear();
+    h.app.filter_changed();
+
+    // The check box of the section marks the rest; nothing ends by itself, and it is saved.
+    let selected = h.app.selected.clone();
+    h.frame();
+    let x = 320.0 - 24.0;
+    // Below the button that reduces the sidebar.
+    let found = (150..300).step_by(6).map(|y| y as f32).find(|&y| {
+        h.drag(Pos2::new(x, y), Pos2::new(x, y));
+        h.app.review_progress().0 > 1
+    });
+    assert!(found.is_some(), "a check box to click");
+    assert!(h.app.all_reviewed(), "the first one is the section's");
+    assert_eq!(h.app.selected, selected);
+    assert!(!h.app.finished);
+    let root = h._repo.root();
+    h.app.open(&root);
+    h.settle("the repository again", |app| app.snapshot.is_some());
+    assert!(h.app.all_reviewed());
+}
+
+#[test]
 fn esc_closes_and_gives_the_comments() {
     use egui::{Key, Modifiers};
     let mut h = Harness::open(sample_repo());

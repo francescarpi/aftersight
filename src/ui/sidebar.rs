@@ -338,6 +338,7 @@ fn tree(app: &mut App, ui: &mut Ui) {
     let mut clicked_file = None;
     let mut toggled_key = None;
     let mut toggled_review = None;
+    let mut mark_all = false;
 
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.add_space(6.0);
@@ -351,7 +352,10 @@ fn tree(app: &mut App, ui: &mut Ui) {
         for row in &rows {
             match row {
                 TreeRow::Section { reviewed, count, collapsed } => {
-                    if section_row(ui, *reviewed, *count, *collapsed).clicked() {
+                    let (resp, check_clicked) = section_row(ui, *reviewed, *count, *collapsed);
+                    if check_clicked {
+                        mark_all = true;
+                    } else if resp.clicked() {
                         toggled_key = Some(if *reviewed { DONE_KEY } else { TODO_KEY }.to_string());
                     }
                 }
@@ -380,6 +384,9 @@ fn tree(app: &mut App, ui: &mut Ui) {
             app.collapsed_dirs.insert(key);
         }
     }
+    if mark_all {
+        app.mark_all_reviewed();
+    }
     if let Some(path) = toggled_review {
         app.toggle_reviewed(&path);
     }
@@ -388,7 +395,8 @@ fn tree(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn section_row(ui: &mut Ui, reviewed: bool, count: usize, collapsed: bool) -> egui::Response {
+/// Returns the row's response and whether its check box, which marks every file, was clicked.
+fn section_row(ui: &mut Ui, reviewed: bool, count: usize, collapsed: bool) -> (egui::Response, bool) {
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
     let inner = rect.shrink2(vec2(16.0, 0.0));
     let painter = ui.painter();
@@ -410,7 +418,16 @@ fn section_row(ui: &mut Ui, reviewed: bool, count: usize, collapsed: bool) -> eg
         theme::mono(10.5),
         if reviewed { pal().add.gamma_multiply(0.8) } else { pal().faint },
     );
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    let mut mark_all = false;
+    if !reviewed && count > 0 {
+        // In the column of the files' check boxes.
+        let center = pos2(rect.right() - 24.0, rect.center().y);
+        let check = ui.interact(Rect::from_center_size(center, vec2(24.0, 24.0)), ui.scope_id().with("review-all"), Sense::click());
+        let check = check.on_hover_text("Mark all as reviewed (Shift+A)").on_hover_cursor(egui::CursorIcon::PointingHand);
+        paint_check(ui.painter(), center, false, check.hovered());
+        mark_all = check.clicked();
+    }
+    (resp.on_hover_cursor(egui::CursorIcon::PointingHand), mark_all)
 }
 
 fn all_reviewed_row(ui: &mut Ui) {

@@ -127,6 +127,7 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | Show more unchanged lines / all of them | arrows on the hunk header | `e` / `E` on a hunk header |
 | Filter files | `⌘P` (`Esc` leaves it) | `/` (`Enter` done, `Esc` clears it) |
 | Mark as reviewed and go to the next file | `Space` | `Space` |
+| Mark every file in the list as reviewed | `Shift+A`, or the check box of *TO REVIEW* | `Shift+A` |
 | Pick lines to comment on | `+` in the gutter, or drag over the numbers | `V`, or drag with the mouse |
 | Comment on the picked lines, or on the file | `c` | `c` |
 | Comment on the whole change | `Shift+C` | `Shift+C` |

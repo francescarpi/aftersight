@@ -967,6 +967,7 @@ const HELP: &[(&str, &[(&str, &str)])] = &[
     ("Files", &[
         ("n / p", "next / previous file (pending ones first)"),
         ("Space", "mark as reviewed, and go to the next one to review"),
+        ("A", "mark every file in the list as reviewed"),
         ("1 2 3, Tab", "All, Staged or Unstaged changes"),
         ("/", "filter files (Esc afterwards clears it)"),
         ("s", "sidebar: just the progress and a mark per file, or all"),

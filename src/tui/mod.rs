@@ -188,6 +188,7 @@ impl Tui {
                     self.app.toggle_reviewed(&path);
                 }
             }
+            KeyCode::Char('A') => self.app.mark_all_reviewed(),
             KeyCode::Char('V') => {
                 self.left = false;
                 self.anchor = if self.anchor.is_some() { None } else { Some(self.cursor) };

@@ -170,7 +170,7 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   `Window::shared`), never otherwise. Before it exists, the values kept by older versions
   (`app.ron`, `tui.json`) are used.
 - Shortcuts: `⌘R` refresh, `⌘O` open, `⌘P` filter, `⌘,` settings, `n/p` (or `Ctrl+N/P`) file, `j/k` (or
-  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `⌘⇧Enter` close and notify the agent, `v` toggle view, `Esc` leaves the filter or closes what is open, and otherwise closes the window. On Windows/Linux `⌘` is `Ctrl`;
+  up/down arrows) and `h/l` (or left/right arrows) scroll, `Space` reviewed, `Shift+A` all reviewed, `⌘S` reduce or expand the sidebar, `Shift+K/J` more lines above / below the hunk, `c` comment on the file, `Shift+C` on the whole change, `⌘⇧Enter` close and notify the agent, `v` toggle view, `Esc` leaves the filter or closes what is open, and otherwise closes the window. On Windows/Linux `⌘` is `Ctrl`;
   `Ctrl+N/P` is the real Control key on every platform.
 
 ### Settings (⌘, or the gear button)
@@ -202,6 +202,9 @@ scripts/package-macos.sh 0.8.0   # the release's signed zips on this Mac (--nota
   header, or the round check box on each sidebar row. Marking the selected file (any of the
   three ways) selects the next file still to review (or the previous one if it was the last).
   Marking another file from the sidebar leaves the selection alone.
+- **All at once** (`App::mark_all_reviewed`): `Shift+A`, or the check box of the TO REVIEW section.
+  Only the files in the list (scope and filter, folded folders too), never one out of sight. It
+  ends nothing by itself, like reviewing the last file.
 - The sidebar splits files into **TO REVIEW** and **REVIEWED** sections (each with its own
   folder tree, both collapsible), with an "N of M reviewed" progress bar above. `n/p` follows
   that order, so pending files come first.

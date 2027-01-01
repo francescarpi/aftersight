@@ -8,6 +8,10 @@ turns that section into the next version and its release notes.
 
 ## Unreleased
 
+- Mark every file as reviewed at once: `Shift+A`, in the window and in the terminal, or the check
+  box beside *TO REVIEW*. Only the files in the list: the ones of the tab you are on that match
+  the filter.
+
 ## 0.12.0 - 2026-12-27
 
 - `Esc` closes AfterSight, in the window and in the terminal. If there are comments, it is the

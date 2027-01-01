@@ -53,6 +53,15 @@ impl Reviews {
         self.save();
     }
 
+    /// Mark all these files as reviewed, saving once.
+    pub fn mark_all(&mut self, files: &[FileEntry]) {
+        for f in files {
+            self.marks.insert(f.path.clone(), f.fingerprint);
+            self.changed.remove(&f.path);
+        }
+        self.save();
+    }
+
     /// Reconcile with the current list of changed files: drop marks of files that
     /// changed (flagging them) or that are no longer changed at all.
     pub fn sync(&mut self, files: &[FileEntry]) {

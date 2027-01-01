@@ -209,6 +209,14 @@ fn marking_reviewed_moves_on_and_regroups() {
 }
 
 #[test]
+fn marking_every_file_as_reviewed() {
+    let mut h = Harness::open(repo());
+    h.press(KeyCode::Char('A'));
+    assert!(h.tui.app.all_reviewed() && !h.tui.quit);
+    assert!(h.screen().contains("3 of 3 reviewed"), "{}", h.screen());
+}
+
+#[test]
 fn clicking_a_file_selects_it() {
     let mut h = Harness::open(repo());
     let target = h.tui.app.visible_files()[2].path.clone();
